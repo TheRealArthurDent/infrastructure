@@ -106,6 +106,7 @@ stay as they are.
 bin/with-keepass --store            # raspberry; once, and again after changing the master password
 bin/with-keepass --store dungeon    # the dungeon database
 bin/with-keepass --store testbench  # the testbench database
+bin/with-keepass --store ca         # the ca database
 bin/with-keepass ansible-playbook bootstrap.yaml --limit testbench --check --diff
 bin/with-keepass --forget dungeon   # remove one again (default: raspberry)
 ```

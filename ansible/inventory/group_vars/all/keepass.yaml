@@ -8,7 +8,7 @@
 # Names match ^[a-z0-9_]+$: the master password of a database other than raspberry comes from
 # KEEPASS_PASSWORD_<NAME in upper case> (tasks/keepass_credentials.yaml).
 keepass_database: raspberry
-keepass_ca_database: raspberry
+keepass_ca_database: ca
 
 # name -> {db, key} with expanded paths. For raspberry, KEEPASS_DB / KEEPASS_KEY win over the legacy keys
 # local_keepass_db / local_keepass_key, which win over local_keepass_databases.raspberry.

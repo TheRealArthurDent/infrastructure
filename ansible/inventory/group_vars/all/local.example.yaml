@@ -14,6 +14,9 @@ local_keepass_databases:
   testbench:
     db: /mnt/c/Users/<you>/My Drive/KeePass/Testbench.kdbx
     key: ~/.keepass/testbench.key
+  ca:
+    db: /mnt/c/Users/<you>/My Drive/KeePass/CA.kdbx
+    key: ~/.keepass/ca.key
 
 # The old keys still work and mean the raspberry database (they win over local_keepass_databases.raspberry):
 # local_keepass_db: /mnt/c/Users/<you>/My Drive/KeePass/Raspberry.kdbx
