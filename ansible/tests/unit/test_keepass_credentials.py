@@ -109,9 +109,9 @@ def test_gets_both_passwords_when_the_ca_database_differs(tmp_path, keepass_file
     result = run_tasks(
         tmp_path,
         "keepass_database=dungeon",
-        '{"keepass_credentials_databases": ["raspberry", "dungeon"]}',
-        databases={"raspberry": entry, "dungeon": entry},
-        env_passwords={"KEEPASS_PASSWORD": "LEAKCANARY-ca", "KEEPASS_PASSWORD_DUNGEON": "LEAKCANARY-master"},
+        '{"keepass_credentials_databases": ["ca", "dungeon"]}',
+        databases={"ca": entry, "dungeon": entry},
+        env_passwords={"KEEPASS_PASSWORD_CA": "LEAKCANARY-ca", "KEEPASS_PASSWORD_DUNGEON": "LEAKCANARY-master"},
         check="keepass_password == 'LEAKCANARY-master' and keepass_ca_password == 'LEAKCANARY-ca'",
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -150,12 +150,22 @@ def test_playbooks_do_not_prompt_before_checking_the_environment(playbook):
     assert "keepass_password" not in prompts
 
 
+def included_tasks(task):
+    """The text of the task files a task (or a block of tasks) includes, where the lookups may hide."""
+    text = ""
+    for t in [task, *task.get("block", [])]:
+        name = t.get("ansible.builtin.include_tasks") or t.get("ansible.builtin.import_tasks")
+        if name and name != "tasks/keepass_credentials.yaml":
+            text += (ANSIBLE_DIR / name).read_text()
+    return text
+
+
 @pytest.mark.parametrize("playbook", PLAYBOOKS)
 def test_playbooks_get_the_credentials_before_the_first_lookup(playbook):
     play = main_play(playbook)
     tasks = play.get("pre_tasks", []) + play.get("tasks", [])
     imports = [i for i, t in enumerate(tasks) if t.get("ansible.builtin.import_tasks") == "tasks/keepass_credentials.yaml"]
-    lookups = [i for i, t in enumerate(tasks) if "lookup('keepass'" in str(t)]
+    lookups = [i for i, t in enumerate(tasks) if "lookup('keepass'" in str(t) + included_tasks(t)]
     assert imports, "tasks/keepass_credentials.yaml is not imported"
     assert lookups
     assert imports[0] < lookups[0]

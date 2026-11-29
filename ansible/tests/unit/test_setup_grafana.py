@@ -2,7 +2,8 @@
 
 Runs the playbook from the control node against a real Grafana next to a real VictoriaMetrics and Telegraf agent
 (monitoring_stack, needs Docker: CI), over plain HTTP on a local port instead of https://grafana.<host>. The admin
-password and the root CA come from a throwaway KeePass database, like they do from the real one.
+password comes from a throwaway KeePass database, the root CA from a local file (local_root_ca_cert, #10), like they
+do from the real ones.
 """
 import base64
 import datetime
@@ -70,18 +71,20 @@ def keepass(tmp_path_factory):
     docker = kp.add_entry(discord, "Docker Webhook", "", "")
     docker.set_custom_property("id", "999")
     docker.set_custom_property("token", "docker-token")
-    domain = kp.add_group(kp.root_group, "Domain")
-    ca = kp.add_entry(domain, "rootCA", "", "ca-passphrase")
-    ca.add_attachment(kp.add_binary(ca_pem()), "rootCA.pem")
     kp.save()
-    return {"db": str(db), "key": str(keyfile)}
+    root_ca = directory / "rootCA.pem"
+    root_ca.write_bytes(ca_pem())
+    return {"db": str(db), "key": str(keyfile), "root_ca": str(root_ca)}
 
 
-def run_playbook(tmp_path, keepass, url, limit="dungeon", args=()):
+def run_playbook(tmp_path, keepass, url, limit="dungeon", args=(), root_ca=None):
     extra_vars = tmp_path / "vars.json"
     extra_vars.write_text(json.dumps({
         "grafana_api_url": url,
-        "keepass_databases": {name: keepass for name in ("raspberry", "dungeon", "testbench")},
+        # No root CA database: the playbook must not open it (#10)
+        "keepass_databases": {name: {"db": keepass["db"], "key": keepass["key"]}
+                              for name in ("raspberry", "dungeon", "testbench")},
+        "local_root_ca_cert": keepass["root_ca"] if root_ca is None else root_ca,
     }))
     return subprocess.run(
         # The hosts are not reachable from here: if anything tries to connect to one, the run fails.
@@ -111,6 +114,13 @@ def test_a_run_needs_exactly_one_host(tmp_path, keepass):
     result = run_playbook(tmp_path, keepass, "http://127.0.0.1:1", limit="all")
     assert result.returncode != 0
     assert "Run with --limit <one host>" in output(result)
+
+
+def test_a_missing_root_ca_file_is_refused_before_anything_is_contacted(tmp_path, keepass):
+    result = run_playbook(tmp_path, keepass, "http://127.0.0.1:1", root_ca="/nonexistent/rootCA.pem")
+    assert result.returncode != 0
+    assert "local_root_ca_cert" in output(result)
+    assert "Connection refused" not in output(result)
 
 
 # --- against a real Grafana -------------------------------------------------------------------------------------

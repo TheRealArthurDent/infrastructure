@@ -1,0 +1,16 @@
+---
+# Checks root_ca_cert (inventory/group_vars/all/root_ca.yaml), the public root CA certificate on the control node that
+# the API playbooks verify Pi-hole and Grafana against (#10). Import it before the first API call.
+- name: Ensure the root CA certificate is configured
+  ansible.builtin.assert:
+    that:
+      - root_ca_cert | length > 0
+      - root_ca_cert is file
+      - lookup('ansible.builtin.file', root_ca_cert) is search('-----BEGIN CERTIFICATE-----')
+      - lookup('ansible.builtin.file', root_ca_cert) is not search('PRIVATE KEY')
+    fail_msg: >-
+      Root CA certificate not found or not a certificate (local_root_ca_cert: '{{ root_ca_cert }}').
+      Set local_root_ca_cert in inventory/group_vars/all/local.yaml to a copy of rootCA.pem
+      (see README.md, section KeePass).
+    quiet: true
+  run_once: true

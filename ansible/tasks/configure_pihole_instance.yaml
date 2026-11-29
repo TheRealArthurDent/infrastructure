@@ -1,6 +1,6 @@
 ---
 # Configure one Pi-hole instance through its REST API (raspberry#234, raspberry#293), from the control node.
-# Expects pihole_instance (an entry of pihole_instances in configs/pihole.yaml), pihole_ca_file and the KeePass
+# Expects pihole_instance (an entry of pihole_instances in configs/pihole.yaml), root_ca_cert and the KeePass
 # credentials from setup-pihole.yaml.
 
 - name: Get the Pi-hole password from KeePass
@@ -30,7 +30,7 @@
         body:
           password: "{{ pihole_password }}"
         status_code: 200
-        ca_path: "{{ pihole_ca_file.path }}"
+        ca_path: "{{ root_ca_cert }}"
       check_mode: false
       register: auth_response
       no_log: true
@@ -86,7 +86,7 @@
         headers:
           X-FTL-SID: "{{ pihole_session }}"
         status_code: 200
-        ca_path: "{{ pihole_ca_file.path }}"
+        ca_path: "{{ root_ca_cert }}"
       check_mode: false
       register: group_ids_response
       when: pihole_clients | default(none) is not none or pihole_domains | default(none) is not none
@@ -138,7 +138,7 @@
           X-FTL-SID: "{{ pihole_session }}"
         # 401: the session has already expired
         status_code: [204, 401]
-        ca_path: "{{ pihole_ca_file.path }}"
+        ca_path: "{{ root_ca_cert }}"
       when: pihole_session | default(none) is not none
       check_mode: false
       register: pihole_api_result

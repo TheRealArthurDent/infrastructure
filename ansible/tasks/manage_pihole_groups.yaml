@@ -1,6 +1,6 @@
 ---
 # Sync Pi-hole groups with pihole_groups (raspberry#234). The Default group (id 0) can't be deleted, so it's left alone.
-# Expects pihole_host, pihole_port, pihole_session and pihole_ca_file from setup-pihole.yaml.
+# Expects pihole_host, pihole_port, pihole_session and root_ca_cert from setup-pihole.yaml.
 
 - name: Get existing groups from API
   ansible.builtin.uri:
@@ -9,7 +9,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 200
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   check_mode: false
   register: groups_response
   until: >-

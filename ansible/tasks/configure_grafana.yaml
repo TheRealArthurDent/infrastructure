@@ -2,7 +2,7 @@
 # Brings Grafana in line with configs/grafana.yaml and configs/grafana/dashboards/ (setup-grafana.yaml). Reads
 # everything first, also in check mode, and reports what it would change; only the writes are skipped there.
 #
-# Needs grafana_api_url, grafana_admin_password, grafana_ca_file, grafana_datasources, grafana_folders,
+# Needs grafana_api_url, grafana_admin_password, root_ca_cert, grafana_datasources, grafana_folders,
 # grafana_dashboards (<folder uid>/<dashboard uid> per file), grafana_contact_points (with grafana_discord_webhook_url),
 # grafana_notification_policy and grafana_alert_rule_groups.
 - name: Talk to the Grafana API as admin
@@ -11,7 +11,7 @@
       url_username: admin
       url_password: "{{ grafana_admin_password }}"
       force_basic_auth: true
-      ca_path: "{{ grafana_ca_file.path }}"
+      ca_path: "{{ root_ca_cert }}"
       body_format: json
       timeout: 30
   block:

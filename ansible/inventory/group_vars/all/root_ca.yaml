@@ -1,0 +1,4 @@
+---
+# The public root CA certificate on the control node (local_root_ca_cert in local.yaml, #10). setup-pihole.yaml and
+# setup-grafana.yaml verify the APIs against it; only check-certificates.yaml opens the root CA's KeePass database.
+root_ca_cert: "{{ local_root_ca_cert | default('') | expanduser }}"

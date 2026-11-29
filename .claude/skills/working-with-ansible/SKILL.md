@@ -61,10 +61,11 @@ something, hand the user the command instead of looking for another way to run i
   hand-made entries before a first sync.
 - **Components differ per host** (`stack_components` in `host_vars`): dungeon has no `pihole`, so its vhosts, SANs
   and Pi-hole instances are only `portainer` and `outbound`. Check the host's `host_vars` before assuming a component.
-- **KeePass is per database**: each host reads its own (`keepass_database`: `raspberry`, or `dungeon` for dungeon),
-  the root CA always comes from `keepass_ca_database` (`raspberry`). Master passwords are `KEEPASS_PASSWORD` and
-  `KEEPASS_PASSWORD_<NAME>`; `with-keepass --store [name]` is the user's job. The entries each database needs are in
-  `ansible/README.md`.
+- **KeePass is per database**: each host reads its own (`keepass_database`: `raspberry`, or `dungeon` for dungeon), the
+  root CA comes from its own database `keepass_ca_database` (`ca`), which only `check-certificates.yaml` opens;
+  `setup-pihole.yaml` and `setup-grafana.yaml` read the public certificate from `local_root_ca_cert` (local.yaml).
+  Master passwords are `KEEPASS_PASSWORD` and `KEEPASS_PASSWORD_<NAME>`; `with-keepass --store [name]` is the user's
+  job. The entries each database needs are in `ansible/README.md`.
 - **The backup SSD of dungeon must be plugged in** for the `backup_target` role and the stack: the run stops with
   "plug in the backup SSD (UUID ...)" otherwise, on purpose. It never writes below the empty `/media/backup`.
 - **A new subdomain needs three places**: the CNAME in `configs/pihole.yaml`, nginx `server_name` in

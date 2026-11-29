@@ -2,7 +2,8 @@
 
 The fake speaks just enough of the Pi-hole v6 REST API for the playbook: auth, DNS hosts and CNAME records,
 block lists, the gravity action, groups, clients and domains. It runs over HTTPS with a certificate from a throwaway CA, and the
-playbook gets that CA's certificate from a throwaway KeePass database, like it does from the real one.
+playbook reads that CA's certificate from a local file (local_root_ca_cert), like it does the real one (#10). The instance
+passwords come from a throwaway KeePass database.
 The playbook configures several Pi-hole instances (the main one and outbound, raspberry#293), each with its own password.
 """
 import datetime
@@ -144,11 +145,15 @@ def keepass(tmp_path_factory, pki):
     smart_home = kp.add_group(kp.root_group, "Pihole")
     kp.add_entry(smart_home, "pihole", "", PIHOLE_PASSWORD)
     kp.add_entry(smart_home, "outbound", "", OUTBOUND_PASSWORD)
-    domain = kp.add_group(kp.root_group, "Domain")
-    ca = kp.add_entry(domain, "rootCA", "", "ca-passphrase")
-    ca.add_attachment(kp.add_binary(pki["ca_pem"]), "rootCA.pem")
     kp.save()
     return {"db": str(db), "key": str(keyfile)}
+
+
+@pytest.fixture(scope="module")
+def root_ca_file(tmp_path_factory, pki):
+    path = tmp_path_factory.mktemp("root-ca") / "rootCA.pem"
+    path.write_bytes(pki["ca_pem"])
+    return str(path)
 
 
 # --- fake Pi-hole -------------------------------------------------------------------------------------------
@@ -394,10 +399,10 @@ def serve(pihole, cert):
 
 
 @pytest.fixture
-def run(tmp_path, keepass, pki):
+def run(tmp_path, keepass, pki, root_ca_file):
     servers = []
 
-    def _run(pihole, cert="trusted", desired=None, instances=None, args=(), limit="testbench"):
+    def _run(pihole, cert="trusted", desired=None, instances=None, args=(), limit="testbench", root_ca=root_ca_file):
         """Run against one fake Pi-hole, or against several given as instances: [(name, fake, desired)]."""
         if instances is None:
             instances = [("pihole", pihole, DESIRED if desired is None else desired)]
@@ -410,8 +415,10 @@ def run(tmp_path, keepass, pki):
         extra_vars.write_text(json.dumps({
             "pihole_instances": configured,
             "pihole_api_delay": 0,
+            # No root CA database: the playbook must not open it (#10)
             "keepass_databases": {name: {"db": keepass["db"], "key": keepass["key"]}
                                   for name in ("raspberry", "dungeon", "testbench")},
+            "local_root_ca_cert": root_ca,
         }))
         return subprocess.run(
             # The hosts are not reachable from here: if anything tries to connect to one, the run fails.
@@ -537,6 +544,31 @@ def test_rejects_a_certificate_from_an_unknown_ca(run):
 
     assert result.returncode != 0
     assert pihole.requests == [], "the password must not be sent to a server we can't verify"
+
+
+@pytest.mark.parametrize("missing", ["", "/nonexistent/rootCA.pem"])
+def test_fails_with_a_hint_when_the_root_ca_file_is_missing(run, missing):
+    pihole = FakePihole()
+
+    result = run(pihole, root_ca=missing)
+
+    assert result.returncode != 0
+    assert "local_root_ca_cert" in output(result)
+    assert pihole.requests == []
+
+
+def test_refuses_a_root_ca_file_that_is_no_certificate(run, tmp_path):
+    key_file = tmp_path / "rootCA.key"
+    marker = "ENCRYPTED " + "PRIVATE KEY-----"
+    key_file.write_text(f"-----BEGIN {marker}\nAAAA\n-----END {marker}\n")
+    pihole = FakePihole()
+
+    result = run(pihole, root_ca=str(key_file))
+
+    assert result.returncode != 0
+    assert "local_root_ca_cert" in output(result)
+    assert "AAAA" not in output(result)
+    assert pihole.requests == []
 
 
 def test_password_never_shows_up_in_output(run):
