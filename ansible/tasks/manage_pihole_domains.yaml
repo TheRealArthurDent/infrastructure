@@ -1,7 +1,7 @@
 ---
 # Sync Pi-hole allow and deny domains (exact and regex) with pihole_domains (raspberry#234). A domain is identified by
 # type, kind and domain; groups are given by name and mapped to their ids.
-# Expects pihole_host, pihole_port, pihole_session, pihole_ca_file and pihole_group_ids from setup-pihole.yaml.
+# Expects pihole_host, pihole_port, pihole_session, root_ca_cert and pihole_group_ids from setup-pihole.yaml.
 
 - name: Get existing domains from API
   ansible.builtin.uri:
@@ -10,7 +10,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 200
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   check_mode: false
   register: domains_response
   until: >-

@@ -5,7 +5,7 @@
 #   - list_type: Type of list to manage ("block" or "allow")
 #   - desired_records: List of list URLs
 #   - record_format: "simple" (plain strings)
-# Expects pihole_host, pihole_port, pihole_session and pihole_ca_file from setup-pihole.yaml.
+# Expects pihole_host, pihole_port, pihole_session and root_ca_cert from setup-pihole.yaml.
 
 - name: Get existing lists from API for type {{ list_type }}
   ansible.builtin.uri:
@@ -14,7 +14,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 200
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   check_mode: false
   register: api_response
   until: >-
@@ -73,7 +73,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 204
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   vars:
     encoded_item: "{{ item | urlencode | replace('/', '%2F') }}"
   loop: "{{ records_to_delete }}"
@@ -98,7 +98,7 @@
       groups: [0]
       enabled: true
     status_code: 201
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   loop: "{{ records_to_add }}"
   changed_when: true
   register: add_result
@@ -116,7 +116,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 200
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
     # Downloading all lists takes a while on a Pi.
     timeout: 600
   when: records_to_delete | length > 0 or records_to_add | length > 0

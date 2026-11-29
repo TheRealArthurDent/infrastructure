@@ -6,7 +6,7 @@
 #   - pihole_desired: Dict key -> {path, body, create_path, create_body, update_body (default: body)}
 # A key only on the Pi-hole is deleted, a key only in the desired dict is added, and a key on both sides whose body
 # differs is updated in place. Paths must be encoded already.
-# Expects pihole_host, pihole_port, pihole_session and pihole_ca_file from setup-pihole.yaml.
+# Expects pihole_host, pihole_port, pihole_session and root_ca_cert from setup-pihole.yaml.
 
 - name: Identify changes for {{ item_type }}
   ansible.builtin.set_fact:
@@ -36,7 +36,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 204
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   loop: "{{ items_to_delete }}"
   changed_when: true
   register: pihole_api_result
@@ -56,7 +56,7 @@
     body_format: json
     body: "{{ pihole_desired[item].create_body }}"
     status_code: 201
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   loop: "{{ items_to_add }}"
   register: add_result
   failed_when: >-
@@ -78,7 +78,7 @@
     body_format: json
     body: "{{ pihole_desired[item].update_body | default(pihole_desired[item].body) }}"
     status_code: 200
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   loop: "{{ items_to_update }}"
   register: update_result
   failed_when: >-

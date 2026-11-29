@@ -37,7 +37,6 @@
     grafana_api_url: "https://grafana.{{ inventory_hostname }}"
     grafana_api_retries: 30
     grafana_api_delay: 2
-    keepass_credentials_databases: "{{ [keepass_ca_database, keepass_database] | unique | list }}"
     # <folder uid>/<dashboard uid> of every dashboard file: the files in the directory of each folder
     # (tests/unit/test_grafana_config.py keeps directories outside grafana_folders out)
     grafana_dashboards: >-
@@ -70,14 +69,16 @@
       ansible.builtin.include_vars:
         file: configs/grafana.yaml
 
+    # The API is verified against root_ca_cert (#10)
+    - name: Check the root CA certificate
+      ansible.builtin.import_tasks: tasks/root_ca_certificate.yaml
+
     - name: Get the KeePass credentials
       ansible.builtin.import_tasks: tasks/keepass_credentials.yaml
 
     # The monitoring's Discord webhook, for Grafana's contact point
-    - name: Get the root CA certificate, the Grafana admin password and the Discord webhook from KeePass
+    - name: Get the Grafana admin password and the Discord webhook from KeePass
       ansible.builtin.set_fact:
-        grafana_root_ca: "{{ lookup('keepass', db=keepass_ca_db, password=keepass_ca_password,
-                                    key=keepass_ca_key, group='Domain', title='rootCA', attachment='rootCA.pem') }}"
         grafana_admin_password: >-
           {{ lookup('keepass', db=keepass_db, password=keepass_password, key=keepass_key, group='Monitoring',
                     title=grafana_admin_title) }}
@@ -106,31 +107,5 @@
         ansible_become: false
       become: false
       block:
-        # uri can only verify against a CA file, so the certificate goes into a temporary file. It's needed in
-        # check mode too, where the API is read to report the changes.
-        - name: Create temporary file for the root CA certificate
-          ansible.builtin.tempfile:
-            suffix: .pem
-          register: grafana_ca_file
-          changed_when: false
-          check_mode: false
-
-        - name: Ensure the root CA certificate is in the temporary file
-          ansible.builtin.copy:
-            content: "{{ grafana_root_ca }}"
-            dest: "{{ grafana_ca_file.path }}"
-            mode: '0600'
-          changed_when: false
-          check_mode: false
-
         - name: Apply the Grafana configuration
           ansible.builtin.include_tasks: tasks/configure_grafana.yaml
-
-      always:
-        - name: Remove temporary root CA certificate file
-          ansible.builtin.file:
-            path: "{{ grafana_ca_file.path }}"
-            state: absent
-          when: grafana_ca_file.path is defined
-          changed_when: false
-          check_mode: false

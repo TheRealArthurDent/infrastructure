@@ -64,8 +64,17 @@ def test_example_documents_the_local_config():
     example = yaml.safe_load((ANSIBLE_DIR / LOCAL_EXAMPLE).read_text())
     # The old keys stay documented as comments: the example is loaded as inventory vars too, and an active
     # local_keepass_db there would win over a user's local_keepass_databases.
-    assert set(example) == {"local_keepass_databases"}
-    assert set(example["local_keepass_databases"]) == {"raspberry", "dungeon", "testbench"}
+    assert set(example) == {"local_keepass_databases", "local_root_ca_cert"}
+    assert set(example["local_keepass_databases"]) == {"raspberry", "dungeon", "testbench", "ca"}
+
+
+def test_root_ca_cert_comes_from_the_local_config_with_the_home_directory_expanded():
+    out = keepass_var("root_ca_cert", "-e", "local_root_ca_cert=~/.keepass/rootCA.pem")
+    assert f'"root_ca_cert": "{Path.home()}/.keepass/rootCA.pem"' in out
+
+
+def test_root_ca_cert_is_empty_when_not_configured():
+    assert '"root_ca_cert": ""' in keepass_var("root_ca_cert", "-e", "local_root_ca_cert=")
 
 
 def test_keepass_paths_come_from_the_local_config(monkeypatch):
@@ -135,20 +144,27 @@ def test_env_overrides_only_the_raspberry_database(monkeypatch):
         keepass_database="dungeon",
     )
     assert '"keepass_db": "/d.kdbx"' in keepass_var("keepass_db", *args)
-    assert '"keepass_ca_db": "/tmp/o.kdbx"' in keepass_var("keepass_ca_db", *args)
-    assert '"keepass_ca_key": "/tmp/o.key"' in keepass_var("keepass_ca_key", *args)
+    assert '"keepass_ca_db": ""' in keepass_var("keepass_ca_db", *args)
 
 
-def test_ca_database_defaults_to_raspberry(monkeypatch):
+def test_the_root_ca_has_a_database_of_its_own(monkeypatch):
     monkeypatch.delenv("KEEPASS_DB", raising=False)
     monkeypatch.delenv("KEEPASS_KEY", raising=False)
     args = host_vars(
         local_keepass_db="/r.kdbx",
-        local_keepass_databases={"dungeon": {"db": "/d.kdbx", "key": ""}},
+        local_keepass_databases={"dungeon": {"db": "/d.kdbx", "key": ""}, "ca": {"db": "/ca.kdbx", "key": "/ca.key"}},
         keepass_database="dungeon",
     )
-    assert '"keepass_ca_database": "raspberry"' in keepass_var("keepass_ca_database", *args)
-    assert '"keepass_ca_db": "/r.kdbx"' in keepass_var("keepass_ca_db", *args)
+    assert '"keepass_ca_database": "ca"' in keepass_var("keepass_ca_database", *args)
+    assert '"keepass_ca_db": "/ca.kdbx"' in keepass_var("keepass_ca_db", *args)
+    assert '"keepass_ca_key": "/ca.key"' in keepass_var("keepass_ca_key", *args)
+
+
+@pytest.mark.parametrize("playbook", ["setup-pihole.yaml", "setup-grafana.yaml"])
+def test_only_check_certificates_opens_the_root_ca_database(playbook):
+    # The API playbooks only need the public certificate, which they read from local_root_ca_cert (#10).
+    text = (ANSIBLE_DIR / playbook).read_text()
+    assert "keepass_ca_" not in text
 
 
 def test_unconfigured_database_has_empty_paths(monkeypatch):

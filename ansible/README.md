@@ -73,18 +73,23 @@ You also need:
 ### KeePass
 
 Every host reads its secrets from its own KeePass database (host variable `keepass_database`: `raspberry` by default,
-`dungeon` for dungeon, `testbench` for testbench). The root CA for `check-certificates.yaml` always comes from
-`keepass_ca_database` (`raspberry`), so `check-certificates.yaml` and `setup-pihole.yaml` (which also needs the root CA)
-with `--limit dungeon` or `--limit testbench` open raspi's database as well: both master passwords are needed
-(`bin/with-keepass --store` stores one per database). The CA stays there until it gets a database of its own (#10);
-then only `keepass_ca_database` changes.
+`dungeon` for dungeon, `testbench` for testbench). The root CA (`Domain/rootCA`) has a database of its own,
+`keepass_ca_database` (`ca`, #10), which only `check-certificates.yaml` opens, next to the host's database: that run
+needs both master passwords (`bin/with-keepass` stores one per database). Every other playbook opens only the host's
+database.
+
+`setup-pihole.yaml` and `setup-grafana.yaml` verify the Pi-hole and Grafana APIs against the public root CA
+certificate, which they read from a local copy: `local_root_ca_cert` in `local.yaml` (default `~/.keepass/rootCA.pem`).
+Save the attachment `rootCA.pem` of `Domain/rootCA` there once, and again after renewing the root CA (see below). Both
+playbooks stop at the start if the file is missing or holds no certificate.
 
 The paths depend on your machine, so they aren't in the repo. Set them once in a local file that git ignores, one
 entry per database in `local_keepass_databases`:
 
 ```sh
 cp inventory/group_vars/all/local.example.yaml inventory/group_vars/all/local.yaml
-# then edit the db and key paths of raspberry, dungeon and testbench in local_keepass_databases
+# then edit the db and key paths of raspberry, dungeon, testbench and ca in local_keepass_databases,
+# and local_root_ca_cert
 ```
 
 Database names are lowercase letters, digits and `_` (`my-db` fails with a message). `KEEPASS_DB` / `KEEPASS_KEY` win
@@ -98,7 +103,7 @@ available offline (right click in Explorer).
 
 The master password of each database is asked for at the start of each run, unless it is set in the environment:
 `KEEPASS_PASSWORD` for `raspberry`, `KEEPASS_PASSWORD_<NAME>` for the others (`KEEPASS_PASSWORD_DUNGEON`,
-`KEEPASS_PASSWORD_TESTBENCH`). On WSL,
+`KEEPASS_PASSWORD_TESTBENCH`, `KEEPASS_PASSWORD_CA`). On WSL,
 `bin/with-keepass` sets them from Windows Credential Manager, so runs need no prompt. Variables that are already set
 stay as they are.
 
@@ -106,7 +111,7 @@ stay as they are.
 bin/with-keepass --store            # raspberry; once, and again after changing the master password
 bin/with-keepass --store dungeon    # the dungeon database
 bin/with-keepass --store testbench  # the testbench database
-bin/with-keepass --store ca         # the ca database
+bin/with-keepass --store ca         # the root CA database (check-certificates.yaml)
 bin/with-keepass ansible-playbook bootstrap.yaml --limit testbench --check --diff
 bin/with-keepass --forget dungeon   # remove one again (default: raspberry)
 ```
@@ -136,7 +141,7 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench` | `smart-home/deconz - Phoscon-GW/Deconz VNC` | password of deCONZ' VNC |
 | `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (smart-home's `HOMEASSISTANT_DISCORD_WEBHOOK_URL`) |
 | `raspberry`, `testbench` | `GitHub/NodeRed` | fields `username` and `email` |
-| `raspberry` | `Domain/rootCA` | the root CA (`keepass_ca_database`): password, attachments `rootCA.pem` and `rootCA.key` |
+| `ca` | `Domain/rootCA` | the root CA (`keepass_ca_database`): password, attachments `rootCA.pem` and `rootCA.key` |
 | `testbench`, `dungeon` | `OpenCloud/admin` | password: the initial password of OpenCloud's user `admin` (private-cloud) |
 | `testbench`, `dungeon` | `Paperless/secret key` | password: Paperless' Django secret key, a long random string (private-cloud) |
 | `testbench`, `dungeon` | `Paperless/database` | password: the password of Paperless' database user (set on the database's first start) |
@@ -267,7 +272,8 @@ replace it:
 
 2. **KeePass** (`keepass_ca_database`): rename the old entry `Domain/rootCA` (e.g. to `rootCA 2021`), create a new
    `Domain/rootCA` with the passphrase as password and the attachments `rootCA.pem` and `rootCA.key`. Copy
-   `rootCA.pem` somewhere for step 4 (it is public), then delete the directory: `cd && rm -rf /dev/shm/rootca.*`.
+   `rootCA.pem` to `local_root_ca_cert` (`~/.keepass/rootCA.pem`; it is public, and step 4 needs it too), then delete
+   the directory: `cd && rm -rf /dev/shm/rootca.*`.
 
 3. **Hosts**, testbench first. The role sees that the host certificate isn't signed by the new root, issues a new one
    and reloads nginx:

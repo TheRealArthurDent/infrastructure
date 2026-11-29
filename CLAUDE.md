@@ -65,8 +65,9 @@ the hook and settings themselves. Don't work around a block; give the user the c
 ## Secrets
 
 Secrets come from KeePass databases through the custom `keepass` lookup plugin (pykeepass). There is one database per
-host, named by the host variable `keepass_database` (`raspberry` by default, `dungeon` on dungeon); the root CA always
-comes from `keepass_ca_database` (`raspberry`, until #10 moves it). The paths are in `local_keepass_databases` in the
+host, named by the host variable `keepass_database` (`raspberry` by default, `dungeon` on dungeon); the root CA has a
+database of its own, `keepass_ca_database` (`ca`, #10), opened only by `check-certificates.yaml`; `setup-pihole.yaml`
+and `setup-grafana.yaml` read the public certificate from the local copy `local_root_ca_cert`. The paths are in `local_keepass_databases` in the
 user's git-ignored `ansible/inventory/group_vars/all/local.yaml`; the master passwords come from `KEEPASS_PASSWORD`
 (`raspberry`) and `KEEPASS_PASSWORD_<NAME>` (e.g. `KEEPASS_PASSWORD_DUNGEON`), which `ansible/bin/with-keepass` sets
 from Windows Credential Manager, or a prompt. The entries each database needs are in `ansible/README.md`. There is no ansible-vault

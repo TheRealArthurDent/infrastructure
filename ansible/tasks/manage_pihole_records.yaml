@@ -16,7 +16,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 200
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   check_mode: false
   register: api_response
   until: >-
@@ -84,7 +84,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 204
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   vars:
     encoded_item: "{{ item | urlencode | replace('/', '%2F') }}"
   loop: "{{ records_to_delete }}"
@@ -103,7 +103,7 @@
     headers:
       X-FTL-SID: "{{ pihole_session }}"
     status_code: 201
-    ca_path: "{{ pihole_ca_file.path }}"
+    ca_path: "{{ root_ca_cert }}"
   vars:
     encoded_item: "{{ item | urlencode | replace('/', '%2F') }}"
   loop: "{{ records_to_add }}"
