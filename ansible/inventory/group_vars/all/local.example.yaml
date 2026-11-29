@@ -18,9 +18,9 @@ local_keepass_databases:
     db: /mnt/c/Users/<you>/My Drive/KeePass/CA.kdbx
     key: ~/.keepass/ca.key
 
-# A copy of the public root CA certificate (Domain/rootCA, attachment rootCA.pem, in the ca database).
-# setup-pihole.yaml and setup-grafana.yaml verify the APIs against it. Replace it when the root CA is renewed.
-local_root_ca_cert: ~/.keepass/rootCA.pem
+# The public root CA certificate (Domain/rootCA, attachment rootCA.pem, in the ca database), here where WSL trusts it
+# (README.md, "Renewing the root CA", step 4). setup-pihole.yaml and setup-grafana.yaml verify the APIs against it.
+local_root_ca_cert: /usr/local/share/ca-certificates/home-root-ca.crt
 
 # The old keys still work and mean the raspberry database (they win over local_keepass_databases.raspberry):
 # local_keepass_db: /mnt/c/Users/<you>/My Drive/KeePass/Raspberry.kdbx

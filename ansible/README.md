@@ -79,9 +79,9 @@ needs both master passwords (`bin/with-keepass` stores one per database). Every 
 database.
 
 `setup-pihole.yaml` and `setup-grafana.yaml` verify the Pi-hole and Grafana APIs against the public root CA
-certificate, which they read from a local copy: `local_root_ca_cert` in `local.yaml` (default `~/.keepass/rootCA.pem`).
-Save the attachment `rootCA.pem` of `Domain/rootCA` there once, and again after renewing the root CA (see below). Both
-playbooks stop at the start if the file is missing or holds no certificate.
+certificate, which they read from a local copy: `local_root_ca_cert` in `local.yaml` (default
+`/usr/local/share/ca-certificates/home-root-ca.crt`, where WSL trusts it after step 4 of "Renewing the root CA" below).
+Both playbooks stop at the start if the file is missing or holds no certificate.
 
 The paths depend on your machine, so they aren't in the repo. Set them once in a local file that git ignores, one
 entry per database in `local_keepass_databases`:
@@ -272,8 +272,7 @@ replace it:
 
 2. **KeePass** (`keepass_ca_database`): rename the old entry `Domain/rootCA` (e.g. to `rootCA 2021`), create a new
    `Domain/rootCA` with the passphrase as password and the attachments `rootCA.pem` and `rootCA.key`. Copy
-   `rootCA.pem` to `local_root_ca_cert` (`~/.keepass/rootCA.pem`; it is public, and step 4 needs it too), then delete
-   the directory: `cd && rm -rf /dev/shm/rootca.*`.
+   `rootCA.pem` somewhere for step 4 (it is public), then delete the directory: `cd && rm -rf /dev/shm/rootca.*`.
 
 3. **Hosts**, testbench first. The role sees that the host certificate isn't signed by the new root, issues a new one
    and reloads nginx:
@@ -295,7 +294,7 @@ replace it:
    - Android: *Settings → Security → More security settings → Encryption & credentials → Install a certificate →
      CA certificate* (the names differ by vendor); remove the old one under *Trusted credentials → User*.
    - Linux and WSL (curl, rclone and other Go tools): copy it to `/usr/local/share/ca-certificates/home-root-ca.crt`,
-     run `sudo update-ca-certificates`.
+     run `sudo update-ca-certificates`. On the control node, that file is also `local_root_ca_cert` (see KeePass).
 
 5. **Check** from a client: `openssl s_client -connect opencloud.dungeon:443 -servername opencloud.dungeon
    -CAfile rootCA.pem </dev/null | grep 'Verify return code'` must print `0 (ok)`.
