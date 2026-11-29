@@ -31,10 +31,13 @@ certificate_check_subdomains:
 certificate_check_root_ca_cert_path: /etc/ssl/certs/rootCA.pem
 
 # Root CA in the system trust store (update-ca-certificates builds /etc/ssl/certs/ca-certificates.crt from it).
-certificate_check_trusted_ca_path: /usr/local/share/ca-certificates/smarthome-root-ca.crt
+# Clients use the same name (README, renewing the root CA).
+certificate_check_trusted_ca_path: /usr/local/share/ca-certificates/home-root-ca.crt
 
 # Root CA certificates from earlier setups in the system trust store that the host must stop trusting.
-certificate_check_stale_ca_files: []
+# smarthome-root-ca.crt is where this role put the root CA before it was renamed to home-root-ca.crt.
+certificate_check_stale_ca_files:
+  - /usr/local/share/ca-certificates/smarthome-root-ca.crt
 
 # Root CA as PEM strings on the control node, set by the playbook. The private key only ever lives
 # in memory on the control node; the leaf certificate is signed there and never on the host (raspberry#229).
