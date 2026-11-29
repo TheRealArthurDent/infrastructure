@@ -54,14 +54,14 @@
         group: root
         mode: '0600'
 
-    # Simulates a host that still trusts an old root CA in the system store, so verify can check the role replaces
-    # it with the current one.
+    # Simulates a host that still trusts an old root CA in the system store, under the file name the role used before,
+    # so verify can check the role replaces it with the current one.
     - name: Plant an old root CA in the system trust store
       ansible.builtin.command: >-
         openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Old Test Root CA"
-        -keyout /tmp/old-root-ca.key -out /usr/local/share/ca-certificates/rootCA.crt
+        -keyout /tmp/old-root-ca.key -out /usr/local/share/ca-certificates/smarthome-root-ca.crt
       args:
-        creates: /usr/local/share/ca-certificates/rootCA.crt
+        creates: /usr/local/share/ca-certificates/smarthome-root-ca.crt
 
     - name: Trust the old root CA like a host set up by hand
       ansible.builtin.command: update-ca-certificates

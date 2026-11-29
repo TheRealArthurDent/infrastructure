@@ -974,7 +974,7 @@
   tasks:
     - name: Read root CA in the system trust store
       ansible.builtin.slurp:
-        src: /usr/local/share/ca-certificates/smarthome-root-ca.crt
+        src: /usr/local/share/ca-certificates/home-root-ca.crt
       register: trusted_root_ca
 
     - name: Read root CA certificate on the host
@@ -988,7 +988,7 @@
 
     - name: Stat old root CA in the system trust store
       ansible.builtin.stat:
-        path: /usr/local/share/ca-certificates/rootCA.crt
+        path: /usr/local/share/ca-certificates/smarthome-root-ca.crt
       register: old_root_ca
 
     - name: Check the old root CA is gone from the system trust store
