@@ -298,7 +298,8 @@ def test_testbench_has_its_own_database_with_the_default_titles():
 
 def test_secrets_writes_the_files_with_the_secrets_role():
     play = next(play for play in plays("secrets.yaml") if play["name"] == "Write the secrets from KeePass")
-    assert play["roles"] == ["secrets"]
+    # The stack only for its defaults (test_secrets_playbook.py): none of its tasks may run here
+    assert play["roles"] == [{"role": "stack", "tags": "never"}, "secrets"]
 
 
 @pytest.mark.parametrize("playbook", ["bootstrap.yaml", "setup-pihole.yaml", "setup-grafana.yaml", "update.yaml"])
