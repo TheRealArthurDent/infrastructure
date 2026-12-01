@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 ANSIBLE_DIR = Path(__file__).parents[2]
-PLAYBOOKS = ["bootstrap.yaml", "check-certificates.yaml", "setup-pihole.yaml", "setup-grafana.yaml"]
+PLAYBOOKS = ["secrets.yaml", "bootstrap.yaml", "check-certificates.yaml", "setup-pihole.yaml", "setup-grafana.yaml"]
 LOCAL_CONFIG = "inventory/group_vars/all/local.yaml"
 LOCAL_EXAMPLE = "inventory/group_vars/all/local.example.yaml"
 
@@ -107,9 +107,9 @@ def test_keepass_paths_can_be_overridden_from_the_environment(monkeypatch):
     assert '"keepass_key": "/tmp/other.key"' in keepass_var("keepass_key", *local)
 
 
-def test_bootstrap_does_not_resolve_secrets_lazily():
+def test_secrets_does_not_resolve_secrets_lazily():
     # Play vars are templated on every use, so a lookup there re-decrypts the database each time.
-    for play in plays("bootstrap.yaml"):
+    for play in plays("secrets.yaml"):
         for name, value in play.get("vars", {}).items():
             assert "lookup('keepass'" not in str(value), name
 
@@ -201,18 +201,20 @@ LOOKUP_CONDITIONS = {
     "paperless_admin_password": "secrets_paperless | bool",
     "monitoring_grafana_admin_password": "'monitoring' in stack_components",
     "monitoring_agent_password": "'monitoring_agent' in stack_components",
+    "discord_monitoring_webhook_id": "'monitoring' in stack_components",
+    "discord_monitoring_webhook_token": "'monitoring' in stack_components",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"
 
 
 def keepass_facts():
-    bootstrap = next(play for play in plays("bootstrap.yaml") if play["name"] == "Bootstrap Raspberry Pi")
-    task = next(t for t in bootstrap["pre_tasks"] if t["name"] == "Read secrets from KeePass")
+    play = next(play for play in plays("secrets.yaml") if play["name"] == "Write the secrets from KeePass")
+    task = next(t for t in play["pre_tasks"] if t["name"] == "Read secrets from KeePass")
     return task["ansible.builtin.set_fact"]
 
 
-def test_bootstrap_only_looks_up_what_the_host_needs():
+def test_secrets_only_looks_up_what_the_host_needs():
     # A lookup of a part the host doesn't run would need an entry in the host's database (dungeon has no pihole).
     facts = keepass_facts()
     assert set(facts) == set(LOOKUP_CONDITIONS) | {WRITERS}
@@ -294,9 +296,28 @@ def test_testbench_has_its_own_database_with_the_default_titles():
     assert titles.isdisjoint(testbench)
 
 
-def test_the_stack_tag_also_writes_the_secrets():
-    # `--tags stack` reads the secrets (the lookups are tagged always); the secrets role must write them too, or a
-    # changed passphrase or Pi-hole password never reaches the files the stack mounts.
+def test_secrets_writes_the_files_with_the_secrets_role():
+    play = next(play for play in plays("secrets.yaml") if play["name"] == "Write the secrets from KeePass")
+    assert play["roles"] == ["secrets"]
+
+
+@pytest.mark.parametrize("playbook", ["bootstrap.yaml", "setup-pihole.yaml", "setup-grafana.yaml", "update.yaml"])
+def test_only_secrets_and_check_certificates_open_keepass(playbook):
+    # Everything but these two runs without KeePass, so it can run on a host that has no database (testbench).
+    texts = [(ANSIBLE_DIR / playbook).read_text()]
+    texts += [(ANSIBLE_DIR / "tasks" / name).read_text() for name in ("configure_pihole_instance.yaml",
+                                                                       "configure_grafana.yaml")]
+    for text in texts:
+        assert "lookup('keepass'" not in text
+        assert "keepass_credentials" not in text
+        assert "keepass_" not in text
+
+
+def test_bootstrap_checks_the_secret_files_also_under_the_stack_tag():
+    # bootstrap.yaml no longer writes secrets: it checks that secrets.yaml did, before the stack mounts the files.
     bootstrap = next(play for play in plays("bootstrap.yaml") if play["name"] == "Bootstrap Raspberry Pi")
-    secrets = next(r for r in bootstrap["roles"] if r == "secrets" or (isinstance(r, dict) and r.get("role") == "secrets"))
-    assert isinstance(secrets, dict) and "stack" in secrets.get("tags", [])
+    names = [r if isinstance(r, str) else r["role"] for r in bootstrap["roles"]]
+    assert "secrets" not in names
+    check = next(r for r in bootstrap["roles"] if isinstance(r, dict) and r.get("role") == "secrets_check")
+    assert "stack" in check.get("tags", [])
+    assert names.index("secrets_check") < names.index("stack")

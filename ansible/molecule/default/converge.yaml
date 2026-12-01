@@ -97,7 +97,9 @@
     - docker
     - role: backup_target
       when: backup_target_enabled | default(false) | bool
+    # What secrets.yaml does with KeePass, here with the dummies; then bootstrap.yaml's check of its files
     - secrets
+    - secrets_check
     - certificate_check
     - role: argon_fan
       when: argon_fan_enabled | default(false) | bool

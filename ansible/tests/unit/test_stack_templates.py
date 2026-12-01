@@ -75,5 +75,5 @@ def test_bootstrap_deploys_the_stack_with_its_own_tag():
 
 def test_bootstrap_reads_secrets_even_with_tags():
     # With --tags stack, untagged pre_tasks are skipped and the KeePass secrets would be undefined.
-    for task in main_play()["pre_tasks"]:
+    for task in main_play().get("pre_tasks", []):
         assert "always" in task.get("tags", []), f"pre_task '{task['name']}' is not tagged always"

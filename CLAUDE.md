@@ -10,8 +10,8 @@ Everything is deployed with Ansible (`ansible/`); the former bash scripts (`depl
 `run.sh`) are gone (raspberry#238).
 
 - **Ansible** (`ansible/`) handles host setup: ssh port, base packages, sysctl, sudoers, rsnapshot, Docker, secrets
-  (`.env` files and the restic key pair from KeePass), certificates, the backup SSD of `dungeon` (`backup_target`),
-  and Pi-hole DNS records, lists, groups, clients and domains through its REST API.
+  (`.env` files and the restic key pair from KeePass, written by `secrets.yaml` only), certificates, the backup SSD
+  of `dungeon` (`backup_target`), and Pi-hole DNS records, lists, groups, clients and domains through its REST API.
 - The **`stack` role** assembles the Docker stack from the component roles (networks, merged compose file, restore,
   `docker compose up`); the component roles carry the templates. It runs in
   `bootstrap.yaml` under the tag `stack` (raspberry#238).
@@ -26,15 +26,15 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 
 ## Layout
 
-- `ansible/` – Ansible: playbooks (`bootstrap.yaml`, `check-certificates.yaml`, `setup-pihole.yaml`,
+- `ansible/` – Ansible: playbooks (`bootstrap.yaml`, `secrets.yaml`, `check-certificates.yaml`, `setup-pihole.yaml`,
   `setup-grafana.yaml`, `update.yaml`), `roles/`, `tasks/` (Pi-hole and Grafana API helpers), `configs/pihole.yaml`,
   `configs/grafana.yaml` and `configs/grafana/dashboards/`,
   `inventory/` (`hosts.yaml`, `group_vars/all/`, `host_vars/`), `lookup_plugins/keepass.py`
-- `ansible/roles/` – besides host roles (`ssh`, `base`, `docker`, `secrets`, `argon_fan`, `certificate_check`), the
-  stack components `reverse_proxy`, `portainer`, `unbound`, `pihole`, `outbound`, `resticprofile`,
-  `docker_socket_proxy` (the read-only Docker API for healthmonitor and Telegraf; only it and portainer mount the
-  socket), `healthmonitor`, `landing_page` (Homepage at `https://<host>/`, #4), `monitoring` (VictoriaMetrics and
-  Grafana, #39) and `monitoring_agent` (Telegraf), each with its compose fragment
+- `ansible/roles/` – besides host roles (`ssh`, `base`, `docker`, `secrets`, `secrets_check`, `argon_fan`,
+  `certificate_check`), the stack components `reverse_proxy`, `portainer`, `unbound`, `pihole`, `outbound`,
+  `resticprofile`, `docker_socket_proxy` (the read-only Docker API for healthmonitor and Telegraf; only it and
+  portainer mount the socket), `healthmonitor`, `landing_page` (Homepage at `https://<host>/`, #4), `monitoring`
+  (VictoriaMetrics and Grafana, #39) and `monitoring_agent` (Telegraf), each with its compose fragment
   (`templates/docker-compose.yaml.j2`); `stack` merges them, restores and runs `docker compose up`.
   `stack_components` (default: all but `monitoring`) switches them per host in `host_vars`: raspi and testbench run
   the default, dungeon all but `pihole`, plus `monitoring`. The host role `backup_target` (dungeon only) mounts the
@@ -67,13 +67,19 @@ the hook and settings themselves. Don't work around a block; give the user the c
 Secrets come from KeePass databases through the custom `keepass` lookup plugin (pykeepass). There is one database per
 host, named by the host variable `keepass_database` (`raspberry` by default, `dungeon` on dungeon); the root CA has a
 database of its own, `keepass_ca_database` (`ca`, #10), opened only by `check-certificates.yaml`; `setup-pihole.yaml`
-and `setup-grafana.yaml` read the public certificate from the local copy `local_root_ca_cert`. The paths are in
-`local_keepass_databases` in the user's git-ignored `ansible/inventory/group_vars/all/local.yaml`; the master passwords
-come from `KEEPASS_PASSWORD` (`raspberry`) and `KEEPASS_PASSWORD_<NAME>` (e.g. `KEEPASS_PASSWORD_DUNGEON`), which
-`ansible/bin/with-keepass` sets from Windows Credential Manager, or a prompt. The entries each database needs are in
-`ansible/README.md`. There is no ansible-vault (raspberry#241 was dropped). Never run `with-keepass --store`/`--forget`
-or read a stored password yourself. Never commit secrets, and never print them: every task that handles secret values
-needs `no_log: true`.
+and `setup-grafana.yaml` read the public certificate from the local copy `local_root_ca_cert`.
+Only `secrets.yaml` (the `secrets` role: `.env` files, Compose secrets, restic key pairs, the Pi-hole and Grafana API
+passwords, `secrets/host_values.json`) and `check-certificates.yaml` open KeePass. `bootstrap.yaml`, `update.yaml`,
+`setup-pihole.yaml` and `setup-grafana.yaml` must run without it, so they also run on a host without the databases:
+`bootstrap.yaml`'s `secrets_check` role checks every file in the `secrets` role's `vars/main.yaml` (owner, mode,
+not empty) and reads the host values back, and the two setup playbooks read their passwords from the host. A file
+the `secrets` role writes goes into that list, or `test_secrets_check.py` fails; a new KeePass lookup goes into
+`secrets.yaml`, or `test_keepass_config.py` fails. The database paths are in `local_keepass_databases` in the
+user's git-ignored `ansible/inventory/group_vars/all/local.yaml`; the master passwords come from `KEEPASS_PASSWORD`
+(`raspberry`) and `KEEPASS_PASSWORD_<NAME>` (e.g. `KEEPASS_PASSWORD_DUNGEON`), which `ansible/bin/with-keepass`
+sets from Windows Credential Manager, or a prompt. The entries each database needs are in `ansible/README.md`. There
+is no ansible-vault (raspberry#241 was dropped). Never run `with-keepass --store`/`--forget` or read a stored password
+yourself. Never commit secrets, and never print them: every task that handles secret values needs `no_log: true`.
 
 ## Commands
 

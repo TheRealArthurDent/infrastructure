@@ -1606,3 +1606,73 @@
           loop_control:
             label: "{{ item.item.name }}"
           no_log: true
+
+# The files secrets.yaml writes for the playbooks that run without KeePass: setup-pihole.yaml and setup-grafana.yaml
+# read the API passwords and the webhook, bootstrap.yaml's secrets_check role the host values.
+- name: Verify the secret files for the playbooks without KeePass
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars/secrets.yaml
+  tasks:
+    # raspi-trixie runs the stack role's default components, set in no host_vars
+    - name: Load the defaults of the stack role
+      ansible.builtin.include_vars:
+        file: roles/stack/defaults/main.yaml
+        name: verify_stack_defaults
+
+    - name: Use the host's components
+      ansible.builtin.set_fact:
+        verify_components: "{{ stack_components | default(verify_stack_defaults.stack_components) }}"
+
+    - name: Read the API passwords of the Pi-hole instances
+      ansible.builtin.slurp:
+        src: "/etc/docker/infrastructure/secrets/{{ item }}_api_password"
+      loop: "{{ ['pihole', 'outbound'] | intersect(verify_components) }}"
+      register: pihole_api_password_files
+      no_log: true
+
+    - name: Check each API password file holds the KeePass value and one newline
+      ansible.builtin.assert:
+        that: >-
+          item.content | b64decode
+          == (pihole_password if item.item == 'pihole' else outbound_password) ~ '\n'
+        fail_msg: "{{ item.item }}_api_password differs from the KeePass value (the value isn't shown)"
+        quiet: true
+      loop: "{{ pihole_api_password_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      no_log: true
+
+    - name: Read the Discord webhook of Grafana's contact point
+      ansible.builtin.slurp:
+        src: /etc/docker/infrastructure/secrets/grafana_discord_webhook_url
+      register: grafana_webhook_file
+      when: "'monitoring' in verify_components"
+      no_log: true
+
+    - name: Check the webhook file holds the monitoring's webhook
+      ansible.builtin.assert:
+        that: >-
+          grafana_webhook_file.content | b64decode
+          == 'https://discord.com/api/webhooks/' ~ discord_monitoring_webhook_id ~ '/'
+             ~ discord_monitoring_webhook_token ~ '\n'
+        fail_msg: grafana_discord_webhook_url differs from the KeePass values (the value isn't shown)
+        quiet: true
+      when: "'monitoring' in verify_components"
+      no_log: true
+
+    - name: Stat the host values
+      ansible.builtin.stat:
+        path: /etc/docker/infrastructure/secrets/host_values.json
+      register: host_values_file
+
+    - name: Check the host values are readable by root alone
+      ansible.builtin.assert:
+        that:
+          - host_values_file.stat.exists
+          - host_values_file.stat.uid == 0
+          - host_values_file.stat.mode == '0600'
+        fail_msg: "host_values.json: {{ host_values_file.stat }}"
+      when: "'resticprofile' in verify_components"

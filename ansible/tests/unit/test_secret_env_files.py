@@ -1,6 +1,6 @@
 """Awkward secrets from KeePass reach the containers unchanged.
 
-Runs the real path of bootstrap.yaml on localhost: its task "Read secrets from KeePass" verbatim against a throwaway
+Runs the real path of secrets.yaml on localhost: its task "Read secrets from KeePass" verbatim against a throwaway
 KDBX holding awkward values (tests/unit/secret_values.py), then the .env tasks of the secrets role verbatim (only
 their dest moved to a temporary directory), then reads each .env file with Docker Compose. That covers Jinja (a
 KeePass value is never rendered as a template), the .env syntax and Compose's interpolation of $ in one go.
@@ -35,9 +35,9 @@ def tasks_where(tasks, predicate):
     return found
 
 
-def bootstrap_play():
-    return next(play for play in yaml.safe_load((ANSIBLE_DIR / "bootstrap.yaml").read_text())
-                if play["name"] == "Bootstrap Raspberry Pi")
+def secrets_play():
+    return next(play for play in yaml.safe_load((ANSIBLE_DIR / "secrets.yaml").read_text())
+                if play["name"] == "Write the secrets from KeePass")
 
 
 def secrets_tasks(out):
@@ -116,7 +116,7 @@ def make_kdbx(path, values):
 
 
 def run_playbook(tmp_path, kdbx, tasks):
-    play = bootstrap_play()
+    play = secrets_play()
     read_secrets = next(task for task in play["pre_tasks"] if task["name"] == "Read secrets from KeePass")
     defaults = yaml.safe_load((SECRETS_ROLE / "defaults" / "main.yaml").read_text())
     playbook = tmp_path / "play.yaml"

@@ -2,8 +2,8 @@
 
 Runs the playbook from the control node against a real Grafana next to a real VictoriaMetrics and Telegraf agent
 (monitoring_stack, needs Docker: CI), over plain HTTP on a local port instead of https://grafana.<host>. The admin
-password comes from a throwaway KeePass database, the root CA from a local file (local_root_ca_cert, #10), like they
-do from the real ones.
+password and the webhook come from the secret files secrets.yaml writes on the host (here a temporary directory, read
+over a local connection), the root CA from a local file (local_root_ca_cert, #10), like they do from the real ones.
 """
 import base64
 import datetime
@@ -23,16 +23,14 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from pykeepass import create_database
 
 from monitoring_stack import docker_available, grafana_port, monitoring_stack, query_until
 
 ANSIBLE_DIR = Path(__file__).parents[2]
-KEEPASS_PASSWORD = "test-master-password"
 # Anything but ${...} and blanks at the ends, which the secrets role refuses
 PASSWORD = 'grafana $x {{ z }} "q" \'s\' \\b #c'
-# The monitoring's Discord webhook (Discord/Monitoring Webhook), for the contact point; healthmonitor's (Discord/Docker
-# Webhook) sits next to it and must not be used. Nothing is ever sent in the test
+# The monitoring's Discord webhook, which secrets.yaml writes to the host (secrets/grafana_discord_webhook_url), for the
+# contact point. Nothing is ever sent in the test
 WEBHOOK_ID = "1234567890"
 WEBHOOK_TOKEN = "webhook-token-{{ x }}-LEAKCANARY"
 DASHBOARD = json.loads((ANSIBLE_DIR / "configs/grafana/dashboards/infrastructure/hosts.json").read_text())
@@ -56,42 +54,34 @@ def ca_pem():
 
 
 @pytest.fixture(scope="module")
-def keepass(tmp_path_factory):
-    directory = tmp_path_factory.mktemp("keepass")
-    keyfile = directory / "test.key"
-    keyfile.write_bytes(os.urandom(64))
-    db = directory / "test.kdbx"
-    kp = create_database(str(db), password=KEEPASS_PASSWORD, keyfile=str(keyfile))
-    monitoring = kp.add_group(kp.root_group, "Monitoring")
-    kp.add_entry(monitoring, "Grafana admin", "", PASSWORD)
-    discord = kp.add_group(kp.root_group, "Discord")
-    webhook = kp.add_entry(discord, "Monitoring Webhook", "", "")
-    webhook.set_custom_property("id", WEBHOOK_ID)
-    webhook.set_custom_property("token", WEBHOOK_TOKEN)
-    docker = kp.add_entry(discord, "Docker Webhook", "", "")
-    docker.set_custom_property("id", "999")
-    docker.set_custom_property("token", "docker-token")
-    kp.save()
-    root_ca = directory / "rootCA.pem"
+def host_secrets(tmp_path_factory):
+    """The secret files secrets.yaml writes into /etc/docker/infrastructure/secrets, and the root CA certificate."""
+    directory = tmp_path_factory.mktemp("secrets")
+    (directory / "grafana_admin_password").write_text(PASSWORD)
+    (directory / "grafana_discord_webhook_url").write_text(
+        f"https://discord.com/api/webhooks/{WEBHOOK_ID}/{WEBHOOK_TOKEN}\n")
+    root_ca = tmp_path_factory.mktemp("root-ca") / "rootCA.pem"
     root_ca.write_bytes(ca_pem())
-    return {"db": str(db), "key": str(keyfile), "root_ca": str(root_ca)}
+    return {"dir": str(directory), "root_ca": str(root_ca)}
 
 
-def run_playbook(tmp_path, keepass, url, limit="dungeon", args=(), root_ca=None):
+def run_playbook(tmp_path, host_secrets, url, limit="dungeon", args=(), root_ca=None):
     extra_vars = tmp_path / "vars.json"
     extra_vars.write_text(json.dumps({
         "grafana_api_url": url,
-        # No root CA database: the playbook must not open it (#10)
-        "keepass_databases": {name: {"db": keepass["db"], "key": keepass["key"]}
-                              for name in ("raspberry", "dungeon", "testbench")},
-        "local_root_ca_cert": keepass["root_ca"] if root_ca is None else root_ca,
+        # No KeePass at all: the password and the webhook are read from the host's secret files, here over a local
+        # connection
+        "keepass_databases": {},
+        "setup_grafana_secrets_dir": host_secrets["dir"],
+        "ansible_connection": "local",
+        "ansible_become": False,
+        "local_root_ca_cert": host_secrets["root_ca"] if root_ca is None else root_ca,
     }))
     return subprocess.run(
         # The hosts are not reachable from here: if anything tries to connect to one, the run fails.
         ["ansible-playbook", "setup-grafana.yaml", "--limit", limit, "-e", f"@{extra_vars}", *args],
         cwd=ANSIBLE_DIR,
-        env={**os.environ, "KEEPASS_PASSWORD": KEEPASS_PASSWORD, "KEEPASS_PASSWORD_DUNGEON": KEEPASS_PASSWORD,
-             "KEEPASS_PASSWORD_TESTBENCH": KEEPASS_PASSWORD, "ANSIBLE_TIMEOUT": "3", "ANSIBLE_NOCOLOR": "1"},
+        env={**os.environ, "ANSIBLE_TIMEOUT": "3", "ANSIBLE_NOCOLOR": "1"},
         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600,
     )
 
@@ -104,20 +94,34 @@ def changed(result):
     return int(re.search(r"changed=(\d+)", result.stdout).group(1))
 
 
-def test_a_host_without_grafana_is_refused_before_anything_is_contacted(tmp_path, keepass):
-    result = run_playbook(tmp_path, keepass, "http://127.0.0.1:1", limit="raspi")
+def test_a_host_without_grafana_is_refused_before_anything_is_contacted(tmp_path, host_secrets):
+    result = run_playbook(tmp_path, host_secrets, "http://127.0.0.1:1", limit="raspi")
     assert result.returncode != 0
     assert "raspi runs no Grafana" in " ".join(output(result).split())
 
 
-def test_a_run_needs_exactly_one_host(tmp_path, keepass):
-    result = run_playbook(tmp_path, keepass, "http://127.0.0.1:1", limit="all")
+def test_a_run_needs_exactly_one_host(tmp_path, host_secrets):
+    result = run_playbook(tmp_path, host_secrets, "http://127.0.0.1:1", limit="all")
     assert result.returncode != 0
     assert "Run with --limit <one host>" in output(result)
 
 
-def test_a_missing_root_ca_file_is_refused_before_anything_is_contacted(tmp_path, keepass):
-    result = run_playbook(tmp_path, keepass, "http://127.0.0.1:1", root_ca="/nonexistent/rootCA.pem")
+@pytest.mark.parametrize("name", ["grafana_admin_password", "grafana_discord_webhook_url"])
+def test_a_missing_secret_file_is_refused_before_anything_is_contacted(tmp_path, host_secrets, name):
+    directory = tmp_path / "secrets"
+    directory.mkdir()
+    for other in ("grafana_admin_password", "grafana_discord_webhook_url"):
+        if other != name:
+            (directory / other).write_text("value")
+    result = run_playbook(tmp_path, {**host_secrets, "dir": str(directory)}, "http://127.0.0.1:1")
+    assert result.returncode != 0
+    assert name in output(result)
+    assert "secrets.yaml" in output(result)
+    assert "Connection refused" not in output(result)
+
+
+def test_a_missing_root_ca_file_is_refused_before_anything_is_contacted(tmp_path, host_secrets):
+    result = run_playbook(tmp_path, host_secrets, "http://127.0.0.1:1", root_ca="/nonexistent/rootCA.pem")
     assert result.returncode != 0
     assert "local_root_ca_cert" in output(result)
     assert "Connection refused" not in output(result)
@@ -144,9 +148,9 @@ def api(grafana, method, path, body=None):
 
 
 @pytest.fixture(scope="module")
-def applied(grafana, keepass, tmp_path_factory):
+def applied(grafana, host_secrets, tmp_path_factory):
     """Grafana after the first run, and that run."""
-    result = run_playbook(tmp_path_factory.mktemp("first-run"), keepass, grafana["url"])
+    result = run_playbook(tmp_path_factory.mktemp("first-run"), host_secrets, grafana["url"])
     assert result.returncode == 0, output(result)
     return result
 
@@ -169,7 +173,6 @@ def test_the_first_run_creates_the_data_source_folder_and_dashboard(grafana, app
 @needs_docker
 def test_the_password_stays_out_of_the_output(applied):
     assert PASSWORD not in output(applied)
-    assert KEEPASS_PASSWORD not in output(applied)
     assert WEBHOOK_TOKEN not in output(applied)
 
 
@@ -249,14 +252,14 @@ def test_grafana_reaches_victoriametrics_through_the_data_source(grafana, applie
 
 
 @needs_docker
-def test_a_second_run_changes_nothing(grafana, applied, keepass, tmp_path):
-    result = run_playbook(tmp_path, keepass, grafana["url"])
+def test_a_second_run_changes_nothing(grafana, applied, host_secrets, tmp_path):
+    result = run_playbook(tmp_path, host_secrets, grafana["url"])
     assert result.returncode == 0, output(result)
     assert changed(result) == 0, output(result)
 
 
 @needs_docker
-def test_what_the_repo_lacks_is_deleted(grafana, applied, keepass, tmp_path):
+def test_what_the_repo_lacks_is_deleted(grafana, applied, host_secrets, tmp_path):
     assert api(grafana, "POST", "/api/datasources", {
         "uid": "extra", "name": "Extra", "type": "prometheus", "access": "proxy", "url": "http://nowhere:9090"})[0] == 200
     assert api(grafana, "POST", "/api/folders", {"uid": "old", "title": "Old"})[0] == 200
@@ -280,11 +283,11 @@ def test_what_the_repo_lacks_is_deleted(grafana, applied, keepass, tmp_path):
     assert api(grafana, "PUT", "/api/v1/provisioning/contact-points/discord", dict(
         discord, settings={"url": "https://discord.com/api/webhooks/1/old"}))[0] == 202
 
-    check = run_playbook(tmp_path, keepass, grafana["url"], args=["--check"])
+    check = run_playbook(tmp_path, host_secrets, grafana["url"], args=["--check"])
     assert check.returncode == 0, output(check)
     assert api(grafana, "GET", "/api/datasources/uid/extra")[0] == 200, "check mode deleted the data source"
 
-    result = run_playbook(tmp_path, keepass, grafana["url"])
+    result = run_playbook(tmp_path, host_secrets, grafana["url"])
     assert result.returncode == 0, output(result)
     assert api(grafana, "GET", "/api/datasources/uid/extra")[0] == 404
     assert api(grafana, "GET", "/api/dashboards/uid/extra")[0] == 404
