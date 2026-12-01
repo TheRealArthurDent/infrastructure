@@ -59,7 +59,8 @@ Always pass `--limit <host>`. Before a real run, do `--check --diff` first.
 A `PreToolUse` hook (`.claude/hooks/guard.py`, tests in `ansible/tests/unit/test_guard_hook.py`) blocks the risky
 actions for Claude: anything against raspi or dungeon, playbooks without `--limit` or with `all`, pushes to `main`,
 force pushes, PR merges, storing or forgetting the KeePass master password, printing `KEEPASS_PASSWORD`,
-`git add -f`, and edits to the hook and settings themselves. Don't work around a block; give the user the command or the proposed change instead.
+`git add -f`, and edits to the hook and settings themselves. Don't work around a block; give the user the command or
+the proposed change instead.
 
 ## Secrets
 
