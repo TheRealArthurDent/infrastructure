@@ -125,3 +125,76 @@ grafana_alert_rule_groups:
               expression: A
               conditions:
                 - evaluator: {type: lt, params: [21]}
+      # The Pi's power supply sagged (monitoring_agent: raspberrypi_under_voltage_max). The firmware then throttles,
+      # and USB devices may drop off the bus. One minute is enough; it clears after ten quiet minutes.
+      - uid: under-voltage
+        title: Under-voltage
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: >-
+            {% raw %}{{ $labels.host }}: under-voltage in the last 10 minutes; check the power supply and its
+            cable{% endraw %}
+        data:
+          - refId: A
+            datasourceUid: victoriametrics
+            queryType: ''
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              expr: max by (host) (max_over_time(raspberrypi_under_voltage_max[10m]))
+              instant: true
+              range: false
+          - refId: C
+            datasourceUid: __expr__
+            queryType: ''
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              refId: C
+              intervalMs: 1000
+              maxDataPoints: 43200
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      # Raspberry Pi 4 and 5 lower the CPU clock from 80 °C on; this warns before they do
+      - uid: temperature
+        title: Host running hot
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{% raw %}{{ $labels.host }}: {{ humanize $values.A.Value }} °C{% endraw %}"
+        data:
+          - refId: A
+            datasourceUid: victoriametrics
+            queryType: ''
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              expr: max by (host) (temp_temp)
+              instant: true
+              range: false
+          - refId: C
+            datasourceUid: __expr__
+            queryType: ''
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              refId: C
+              intervalMs: 1000
+              maxDataPoints: 43200
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [75]}

@@ -413,6 +413,33 @@ def test_the_agent_reads_the_backup_metrics_of_resticprofile(dungeon_tree):
     assert 'fieldexclude = ["resticprofile_build_info", "restic_build_info"]' in conf
 
 
+
+UNDER_VOLTAGE_ALARM = "/hostfs/sys/bus/platform/drivers/raspberrypi-hwmon/*/hwmon/hwmon*/in0_lcrit_alarm"
+
+
+def test_the_agent_reads_the_under_voltage_alarm_of_a_raspberry_pi(dungeon_tree):
+    """The kernel reads the firmware's under-voltage flag every 2 s (hwmon rpi_volt); the agent reads it every second
+    and keeps the maximum of each interval, so a dip between two intervals isn't lost."""
+    conf = dungeon_tree["telegraf/telegraf.conf"]
+    assert f'files = ["{UNDER_VOLTAGE_ALARM}"]' in conf
+    assert 'name_override = "raspberrypi"' in conf
+    assert 'value_field_name = "under_voltage"' in conf
+    assert 'interval = "1s"' in conf
+    assert "[[aggregators.basicstats]]" in conf
+    assert 'namepass = ["raspberrypi"]' in conf
+    assert 'period = "60s"' in conf
+    assert 'stats = ["max"]' in conf
+    assert "drop_original = true" in conf
+
+
+def test_the_agent_leaves_the_under_voltage_alarm_out_on_a_host_without_it(tmp_path):
+    """Telegraf would log an error every second for a file that isn't there."""
+    conf = rendered_tree(tmp_path, "dungeon", {"monitoring_agent_under_voltage_alarm_present": False})[
+        "telegraf/telegraf.conf"]
+    assert "in0_lcrit_alarm" not in conf
+    assert "raspberrypi" not in conf
+
+
 @pytest.mark.parametrize("host", ["raspi", "testbench"])
 def test_homeassistant_vhost_proxies_to_the_container(tmp_path, host):
     """smart-home's homeassistant container listens on 8123 in the network siz, without TLS (smart-home#2)."""

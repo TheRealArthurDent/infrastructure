@@ -105,3 +105,24 @@ def test_alert_rules_keep_grafanas_templates_from_jinja(rule):
 
 def test_the_notification_policy_sends_to_a_contact_point_of_the_config():
     assert CONFIG["grafana_notification_policy"]["receiver"] in {point["name"] for point in CONFIG["grafana_contact_points"]}
+
+
+def rule(uid):
+    return next(rule for rule in ALERT_RULES if rule["uid"] == uid)
+
+
+def test_under_voltage_alerts_per_host_and_stays_until_ten_quiet_minutes():
+    """The agent's raspberrypi_under_voltage_max is 1 for a minute with under-voltage; one such minute is enough."""
+    under_voltage = rule("under-voltage")
+    query = under_voltage["data"][0]["model"]["expr"]
+    assert query == "max by (host) (max_over_time(raspberrypi_under_voltage_max[10m]))"
+    assert under_voltage["for"] == "0s"
+    assert under_voltage["noDataState"] == "OK"
+    assert under_voltage["data"][-1]["model"]["conditions"][0]["evaluator"] == {"type": "gt", "params": [0]}
+
+
+def test_a_hot_host_alerts_before_the_firmware_throttles():
+    """Raspberry Pi 4 and 5 lower the clock from 80 °C on (soft limit) and further at 85 °C."""
+    hot = rule("temperature")
+    assert hot["data"][0]["model"]["expr"] == "max by (host) (temp_temp)"
+    assert hot["data"][-1]["model"]["conditions"][0]["evaluator"] == {"type": "gt", "params": [75]}

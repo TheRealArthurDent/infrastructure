@@ -54,6 +54,25 @@
 [[inputs.x509_cert]]
   sources = {{ monitoring_agent_certificates | to_json }}
 
+{% if monitoring_agent_under_voltage_alarm_present | bool %}
+# Under-voltage of the Raspberry Pi: the kernel reads the firmware's flag every 2 s, the agent reads it every second.
+# The aggregator below sends the maximum of each interval (raspberrypi_under_voltage_max), so a short dip counts.
+[[inputs.file]]
+  interval = "1s"
+  collection_jitter = "0s"
+  files = ["{{ monitoring_agent_under_voltage_alarm }}"]
+  data_format = "value"
+  data_type = "integer"
+  name_override = "raspberrypi"
+  value_field_name = "under_voltage"
+
+[[aggregators.basicstats]]
+  namepass = ["raspberrypi"]
+  period = "{{ monitoring_agent_interval }}"
+  drop_original = true
+  stats = ["max"]
+
+{% endif %}
 # The containers. Compose and the images put a dozen labels on each one; as tags they would multiply the series, so
 # none is kept (an empty include list would keep them all).
 [[inputs.docker]]

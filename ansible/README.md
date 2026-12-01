@@ -348,10 +348,16 @@ The agent also reports the lifetime of the host's nginx certificate and of the r
 *Certificate lifetime* on the Hosts dashboard). Its healthcheck fails while `https://metrics.<central host>/health`
 doesn't answer, so healthmonitor on every other host reports an outage of the central host.
 
+On a Raspberry Pi the agent reads the under-voltage flag of the kernel's `raspberrypi-hwmon` driver every second and
+sends the maximum of each interval (`raspberrypi_under_voltage_max`); the role leaves the input out on a host without
+the driver. The flag is bit 16 of `vcgencmd get_throttled` (under-voltage has occurred), which the kernel reads and
+clears every 2 s.
+
 Grafana alerts through Discord (the central host's `Discord/Monitoring Webhook`): a disk more than 90 % full for 15
-minutes, and a certificate ending within 21 days (`check-certificates.yaml` renews within 30). The rules, the contact
-point and the policy are in `configs/grafana.yaml`; `setup-grafana.yaml` writes them through the provisioning API, so
-the UI shows them read-only.
+minutes, a certificate ending within 21 days (`check-certificates.yaml` renews within 30), under-voltage within the
+last 10 minutes, and a host above 75 °C for 5 minutes (Raspberry Pi 4 and 5 lower their clock from 80 °C). The rules,
+the contact point and the policy are in `configs/grafana.yaml`; `setup-grafana.yaml` writes them through the
+provisioning API, so the UI shows them read-only.
 
 To add a host (`monitoring_agent` is in the default `stack_components`): put its password into its own database and
 into the central host's (both `Monitoring/Metrics writer <host>`), and its name into `monitoring_writers`. Then run

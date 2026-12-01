@@ -1405,6 +1405,17 @@
               - agent.user == 'telegraf'
             fail_msg: "{{ conf }} {{ agent }}"
 
+        # The container has no Raspberry Pi firmware: the agent reads no under-voltage flag, which Telegraf would
+        # report as a missing file every second
+        - name: Check the agent leaves the under-voltage flag out on a host without it
+          ansible.builtin.assert:
+            that:
+              - "'in0_lcrit_alarm' not in conf"
+              - "'[[aggregators.basicstats]]' not in conf"
+            fail_msg: "{{ conf }}"
+          vars:
+            conf: "{{ telegraf_conf.content | b64decode }}"
+
         - name: Stat the agent's password for the write path
           ansible.builtin.stat:
             path: /etc/docker/infrastructure/secrets/metrics_writer_password

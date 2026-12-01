@@ -23,6 +23,9 @@ SERVICES = ("victoriametrics", "grafana", "telegraf-agent", "docker-socket-proxy
 METRICS = "/resticprofile-metrics"
 # The root CA and the certificates the agent reads, mounted where the agent's config expects them
 CA_DIR = "/smoke-ca"
+# The Raspberry Pi's under-voltage flag as the kernel's hwmon driver shows it, behind the driver's symlink as in sysfs
+HWMON = "/smoke-hwmon"
+UNDER_VOLTAGE_ALARM = f"{HWMON}/drivers/raspberrypi-hwmon/*/hwmon/hwmon*/in0_lcrit_alarm"
 WRITER_PASSWORD = 'writer $x {{ z }} "q" \'s\' \\b #c :colon'
 # nginx' main config: the server block as nginx.conf.j2 renders it for the metrics vhost, the rest left out
 NGINX_CONF = """events {
@@ -90,7 +93,9 @@ def monitoring_stack(tmp_path, password, publish_grafana=False):
     # The agent's interval shortened, so its first metrics arrive within the test
     # resticprofile's metrics from a directory of the test instead of the host's
     # the root CA and certificates from the test's directory
+    # the under-voltage flag from a directory of the test, as the hwmon driver lays it out
     tree = rendered_tree(tmp_path, "dungeon", {"monitoring_agent_interval": "5s",
+                                               "monitoring_agent_under_voltage_alarm": UNDER_VOLTAGE_ALARM,
                                                "monitoring_agent_resticprofile_metrics": METRICS,
                                                "monitoring_agent_root_ca": f"{CA_DIR}/rootCA.pem",
                                                "monitoring_agent_certificates": [f"{CA_DIR}/dungeon.pem",
@@ -117,11 +122,22 @@ def monitoring_stack(tmp_path, password, publish_grafana=False):
     (metrics / "backup.prom").write_text(BACKUP_PROM)
     (metrics / "offsite_raspi_last_success.prom").write_text(OFFSITE_PROM)
     metrics.chmod(0o755)
+    hwmon = tmp_path / "hwmon"
+    device = hwmon / "devices/soc/soc:firmware/raspberrypi-hwmon"
+    (device / "hwmon/hwmon2").mkdir(parents=True)
+    (device / "hwmon/hwmon2/in0_lcrit_alarm").write_text("1\n")
+    driver = hwmon / "drivers/raspberrypi-hwmon"
+    driver.mkdir(parents=True)
+    (driver / "raspberrypi-hwmon").symlink_to("../../devices/soc/soc:firmware/raspberrypi-hwmon")
+    for path in [hwmon, *hwmon.rglob("*")]:
+        if not path.is_symlink():
+            path.chmod(0o755 if path.is_dir() else 0o644)
     agent = services["telegraf-agent"]
     certificates = tmp_path / "certificates"
     make_certificates(certificates)
     agent["volumes"] = [f"{telegraf_dir}:/etc/telegraf:ro" if str(v).endswith(":/etc/telegraf:ro") else v
-                        for v in agent["volumes"]] + [f"{metrics}:{METRICS}:ro", f"{certificates}:{CA_DIR}:ro"]
+                        for v in agent["volumes"]] + [f"{metrics}:{METRICS}:ro", f"{certificates}:{CA_DIR}:ro",
+                                         f"{hwmon}:{HWMON}:ro"]
     # nginx with the rendered metrics vhost, reached by the agent under the same name as on the host
     nginx_dir = tmp_path / "nginx"
     (nginx_dir / "snippets").mkdir(parents=True)

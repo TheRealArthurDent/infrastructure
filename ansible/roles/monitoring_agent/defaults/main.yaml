@@ -27,3 +27,9 @@ monitoring_agent_memory_limit: 256m
 monitoring_agent_config_dir: "{{ stack_dir }}/telegraf"
 # resticprofile's metrics directory (/var/lib/resticprofile/metrics), as the agent sees it through /hostfs
 monitoring_agent_resticprofile_metrics: /hostfs/var/lib/resticprofile/metrics
+# The Raspberry Pi's under-voltage flag (hwmon rpi_volt): 1 when the firmware saw under-voltage since the kernel's
+# last read, which it does every 2 s; as the agent sees it through /hostfs. The agent reads it every second and sends
+# the maximum of each interval (raspberrypi_under_voltage_max).
+monitoring_agent_under_voltage_alarm: /hostfs/sys/bus/platform/drivers/raspberrypi-hwmon/*/hwmon/hwmon*/in0_lcrit_alarm
+# The role renders the input only on a host with the flag (monitoring_agent_under_voltage_alarm_present, looked up on
+# the host unless set): for a missing file Telegraf would log an error every second.
