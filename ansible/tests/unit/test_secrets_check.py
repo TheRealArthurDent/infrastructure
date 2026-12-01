@@ -36,6 +36,7 @@ VARS = {
     "secrets_smart_home_env": True,
     "secrets_opencloud_env": False,
     "secrets_paperless": False,
+    "secrets_claude_agent": False,
 }
 
 
@@ -96,6 +97,21 @@ def test_names_a_missing_file_and_how_to_write_it(tmp_path, missing):
     assert result.returncode != 0
     assert missing in output(result)
     assert "secrets.yaml" in output(result)
+
+
+@needs_root
+def test_claude_on_the_host_needs_its_environment_file(tmp_path):
+    # testbench (claude_agent role): the tokens of gh and ha-mcp, read by systemd as root, by nobody else
+    root = tmp_path / "root"
+    write_files(root)
+
+    result = run_check(tmp_path, root, extra_vars={"secrets_claude_agent": True})
+    assert result.returncode != 0
+    assert "/etc/claude-agent/env" in output(result)
+
+    write_files(root, [("/etc/claude-agent/env", 0, 0, 0o600)])
+    result = run_check(tmp_path, root, extra_vars={"secrets_claude_agent": True})
+    assert result.returncode == 0, output(result)
 
 
 @needs_root

@@ -1,0 +1,12 @@
+---
+# Ends the open Remote Control sessions; the Claude app reconnects to the new process.
+- name: Restart claude-remote-control
+  ansible.builtin.systemd_service:
+    name: claude-remote-control
+    state: restarted
+    daemon_reload: true
+  # Not before the login (the unit's condition keeps it from running), and not for a unit check mode didn't write
+  when:
+    - claude_agent_manage_service | bool
+    - claude_agent_credentials.stat.exists
+    - not (ansible_check_mode and claude_agent_unit is changed)

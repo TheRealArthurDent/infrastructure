@@ -1,0 +1,29 @@
+---
+# Claude Code with Remote Control on the test host: the Claude app reaches a session on the host, which runs the
+# playbooks with --limit testbench. Only hosts with claude_agent_enabled run the role (bootstrap.yaml); its tokens
+# come from secrets.yaml (secrets_claude_agent).
+claude_agent_enabled: false
+
+# Claude Code's native binary, from npm's platform package (linux-arm64 on the Pi, linux-x64 in CI) and checked
+# against the registry's sha512. Updated by Renovate (renovate.json).
+# renovate: datasource=npm depName=@anthropic-ai/claude-code
+claude_agent_version: 2.1.333
+claude_agent_npm_registry: https://registry.npmjs.org
+claude_agent_npm_package: >-
+  @anthropic-ai/claude-code-linux-{{ {'aarch64': 'arm64', 'x86_64': 'x64'}[ansible_facts['architecture']] }}
+claude_agent_install_dir: /opt/claude-code
+
+# A UID no container uses, so the user's processes are never mistaken for a container's
+claude_agent_user: claude
+claude_agent_uid: 1500
+claude_agent_home: /home/claude
+
+# The deploy user, which Ansible on the host connects to over ssh with claude's key, from the host itself only
+claude_agent_deploy_user: "{{ ansible_user }}"
+claude_agent_ssh_from:
+  - 127.0.0.1
+  - "::1"
+  - "{{ ansible_facts['default_ipv4']['address'] }}"
+
+# Enable and start the service (false in Molecule: no systemd in the container)
+claude_agent_manage_service: true

@@ -1676,3 +1676,199 @@
           - host_values_file.stat.mode == '0600'
         fail_msg: "host_values.json: {{ host_values_file.stat }}"
       when: "'resticprofile' in verify_components"
+
+- name: Verify the Claude agent
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars/secrets.yaml
+  vars:
+    # raspi-trixie stands in for testbench, the only host with Claude
+    has_claude: "{{ claude_agent_enabled | default(false) | bool }}"
+    claude_version: >-
+      {{ (lookup('ansible.builtin.file', 'roles/claude_agent/defaults/main.yaml') | from_yaml).claude_agent_version }}
+  tasks:
+    - name: Read the claude user
+      ansible.builtin.getent:
+        database: passwd
+        key: claude
+        fail_key: false
+
+    - name: Check dungeon has no claude user
+      ansible.builtin.assert:
+        that: ansible_facts.getent_passwd.claude is none
+        fail_msg: "dungeon has a claude user: {{ ansible_facts.getent_passwd.claude }}"
+      when: not has_claude
+
+    - name: Check the claude user has its fixed UID and home
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd.claude[1] == '1500'
+          - ansible_facts.getent_passwd.claude[4] == '/home/claude'
+        fail_msg: "claude: {{ ansible_facts.getent_passwd.claude }}"
+      when: has_claude
+
+    - name: Read claude's groups
+      ansible.builtin.command: id -nG claude
+      register: claude_groups
+      changed_when: false
+      when: has_claude
+
+    # Reads the logs of its own service; no docker (root on the host) and no sudo group
+    - name: Check claude is in systemd-journal only
+      ansible.builtin.assert:
+        that: claude_groups.stdout.split() | sort == ['claude', 'systemd-journal']
+        fail_msg: "claude's groups: {{ claude_groups.stdout }}"
+      when: has_claude
+
+    - name: Read claude's sudo rights
+      ansible.builtin.command: sudo -l -U claude
+      register: claude_sudo
+      changed_when: false
+      when: has_claude
+
+    - name: Check claude may not use sudo
+      ansible.builtin.assert:
+        that: "'is not allowed to run sudo' in claude_sudo.stdout"
+        fail_msg: "{{ claude_sudo.stdout }}"
+      when: has_claude
+
+    - name: Read claude's password field
+      ansible.builtin.getent:
+        database: shadow
+        key: claude
+      when: has_claude
+
+    - name: Check claude has no password
+      ansible.builtin.assert:
+        that: ansible_facts.getent_shadow.claude[0] is match('[!*]')
+        fail_msg: claude has a password
+      when: has_claude
+
+    - name: Stat claude's files
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      register: claude_files
+      loop:
+        - {path: /home/claude, owner: claude, mode: '0700'}
+        - {path: /home/claude/src, owner: claude, mode: '0755'}
+        - {path: /home/claude/.ssh, owner: claude, mode: '0700'}
+        - {path: /home/claude/.ssh/id_ed25519, owner: claude, mode: '0600'}
+        - {path: "/opt/claude-code/{{ claude_version }}/claude", owner: root, mode: '0755'}
+        - {path: /etc/claude-agent/agent.env, owner: root, mode: '0644'}
+        - {path: /etc/claude-agent/env, owner: root, mode: '0600'}
+        - {path: /etc/systemd/system/claude-remote-control.service, owner: root, mode: '0644'}
+      when: has_claude
+
+    - name: Check claude's files have their owner and mode
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.pw_name == item.item.owner
+          - item.stat.mode == item.item.mode
+        fail_msg: "{{ item.item.path }}: {{ item.stat }}"
+      loop: "{{ claude_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+      when: has_claude
+
+    # Only the pinned version, owned by root: claude can't change the binary it runs
+    - name: List the installed Claude Code versions
+      ansible.builtin.find:
+        paths: /opt/claude-code
+        file_type: any
+      register: claude_versions
+      when: has_claude
+
+    - name: Check only the pinned version is installed
+      ansible.builtin.assert:
+        that: claude_versions.files | map(attribute='path') | list == ['/opt/claude-code/' ~ claude_version]
+        fail_msg: "{{ claude_versions.files | map(attribute='path') | list }}"
+      when: has_claude
+
+    - name: Run Claude Code as claude
+      ansible.builtin.command: sudo -u claude -H /usr/local/bin/claude --version
+      register: claude_run
+      changed_when: false
+      when: has_claude
+
+    - name: Check claude runs the pinned version
+      ansible.builtin.assert:
+        that: claude_run.stdout is match(claude_version | regex_escape ~ ' ')
+        fail_msg: "{{ claude_run.stdout }}"
+      when: has_claude
+
+    - name: Read the deploy user's authorized keys
+      ansible.builtin.slurp:
+        src: /home/smarthome/.ssh/authorized_keys
+      register: deploy_keys
+      when: has_claude
+
+    - name: Read claude's public key
+      ansible.builtin.slurp:
+        src: /home/claude/.ssh/id_ed25519.pub
+      register: claude_public_key
+      when: has_claude
+
+    # Ansible on testbench reaches the deploy user over ssh, and only from the host itself
+    - name: Check the deploy user accepts claude's key from the host only
+      ansible.builtin.assert:
+        that:
+          - key_lines | length == 1
+          - key_lines[0] is match('from="127\.0\.0\.1,::1,' ~ ansible_facts.default_ipv4.address | regex_escape ~ '",')
+          - "'no-port-forwarding' in key_lines[0]"
+        fail_msg: "{{ key_lines }}"
+      vars:
+        claude_key: "{{ (claude_public_key.content | b64decode).split()[1] }}"
+        key_lines: >-
+          {{ (deploy_keys.content | b64decode).splitlines() | select('search', claude_key | regex_escape) | list }}
+      when: has_claude
+
+    - name: Read the environment files
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: [/etc/claude-agent/env, /etc/claude-agent/agent.env]
+      register: claude_env_files
+      no_log: true
+      when: has_claude
+
+    # GH_TOKEN for gh and git, HA_<HOST>_TOKEN for the Home Assistant MCP server (smart-home's .mcp.json)
+    - name: Check the environment files hold the tokens and turn off self-updates
+      ansible.builtin.assert:
+        that:
+          - claude_env_files.results[0].content | b64decode
+            == 'GH_TOKEN=' ~ claude_agent_github_token ~ '\nHA_RASPI_TRIXIE_TOKEN='
+               ~ claude_agent_homeassistant_token ~ '\n'
+          - "'DISABLE_AUTOUPDATER=1' in (claude_env_files.results[1].content | b64decode).splitlines()"
+        fail_msg: The environment files don't hold what the unit needs
+        quiet: true
+      no_log: true
+      when: has_claude
+
+    - name: Read the service unit
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/claude-remote-control.service
+      register: claude_unit
+      when: has_claude
+
+    - name: Check the service unit runs Remote Control as claude, hardened, once logged in
+      ansible.builtin.assert:
+        that: item in (claude_unit.content | b64decode).splitlines()
+        fail_msg: "The unit lacks {{ item }}"
+      loop:
+        - ConditionPathExists=/home/claude/.claude/.credentials.json
+        - User=claude
+        - Group=claude
+        - WorkingDirectory=/home/claude/src
+        - EnvironmentFile=/etc/claude-agent/agent.env
+        - EnvironmentFile=/etc/claude-agent/env
+        - ExecStart=/usr/local/bin/claude remote-control
+        - Restart=on-failure
+        - NoNewPrivileges=yes
+        - ProtectSystem=strict
+        - ReadWritePaths=/home/claude
+        - PrivateTmp=yes
+        - MemoryMax=768M
+        - WantedBy=multi-user.target
+      when: has_claude

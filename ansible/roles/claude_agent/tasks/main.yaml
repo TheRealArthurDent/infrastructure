@@ -1,0 +1,201 @@
+---
+# Claude Code with Remote Control on the test host, as the unprivileged user claude. The playbooks it runs reach the
+# deploy user over ssh with claude's own key, accepted from the host itself only.
+
+- name: Ensure the host gets Claude's tokens from secrets.yaml
+  ansible.builtin.assert:
+    that: secrets_claude_agent | default(false) | bool
+    fail_msg: >-
+      claude_agent_enabled needs secrets_claude_agent: true in host_vars/{{ inventory_hostname }}.yaml, and a run of
+      secrets.yaml, which writes /etc/claude-agent/env.
+    quiet: true
+
+- name: Ensure the tools Claude works with are installed
+  ansible.builtin.apt:
+    name: [git, gh, python3-venv, tmux]
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+- name: Ensure the group of the claude user exists
+  ansible.builtin.group:
+    name: "{{ claude_agent_user }}"
+    gid: "{{ claude_agent_uid }}"
+
+# No password and no sudo; systemd-journal lets it read its service's log
+- name: Ensure the claude user exists
+  ansible.builtin.user:
+    name: "{{ claude_agent_user }}"
+    uid: "{{ claude_agent_uid }}"
+    group: "{{ claude_agent_user }}"
+    groups: [systemd-journal]
+    append: false
+    home: "{{ claude_agent_home }}"
+    shell: /bin/bash
+  register: claude_agent_account
+
+- name: Ensure claude's directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ claude_agent_user }}"
+    group: "{{ claude_agent_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ claude_agent_home }}", mode: '0700'}
+    - {path: "{{ claude_agent_home }}/src", mode: '0755'}
+    - {path: "{{ claude_agent_home }}/.ssh", mode: '0700'}
+
+- name: Ensure claude has its ssh key
+  community.crypto.openssh_keypair:
+    path: "{{ claude_agent_home }}/.ssh/id_ed25519"
+    type: ed25519
+    comment: "{{ claude_agent_user }}@{{ inventory_hostname }}"
+    owner: "{{ claude_agent_user }}"
+    group: "{{ claude_agent_user }}"
+    mode: '0600'
+  register: claude_agent_ssh_key
+  # In check mode a new user has no home yet
+  when: not (ansible_check_mode and claude_agent_account is changed)
+
+# In check mode a new key isn't created yet, so there is nothing to authorize
+- name: Ensure the deploy user accepts claude's key from the host itself
+  ansible.posix.authorized_key:
+    user: "{{ claude_agent_deploy_user }}"
+    key: "{{ claude_agent_ssh_key.public_key }} {{ claude_agent_user }}@{{ inventory_hostname }}"
+    key_options: >-
+      from="{{ claude_agent_ssh_from | join(',') }}",no-port-forwarding,no-agent-forwarding,no-X11-forwarding
+  when: claude_agent_ssh_key.public_key | default('') | length > 0
+
+- name: Check the installed Claude Code
+  ansible.builtin.stat:
+    path: "{{ claude_agent_install_dir }}/{{ claude_agent_version }}/claude"
+  register: claude_agent_binary
+
+- name: Install Claude Code
+  when: not claude_agent_binary.stat.exists
+  block:
+    # Read only, so it runs in check mode too
+    - name: Read the release from the npm registry
+      ansible.builtin.uri:
+        url: "{{ claude_agent_npm_registry }}/{{ claude_agent_npm_package }}/{{ claude_agent_version }}"
+        return_content: true
+      register: claude_agent_release
+      check_mode: false
+
+    - name: Ensure the release comes from the registry
+      ansible.builtin.assert:
+        that: claude_agent_release.json.dist.tarball.startswith(claude_agent_npm_registry ~ '/')
+        fail_msg: "Unexpected download URL: {{ claude_agent_release.json.dist.tarball }}"
+        quiet: true
+
+    - name: Ensure the install directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ claude_agent_install_dir }}"
+        - "{{ claude_agent_install_dir }}/{{ claude_agent_version }}"
+
+    - name: Download Claude Code
+      ansible.builtin.get_url:
+        url: "{{ claude_agent_release.json.dist.tarball }}"
+        checksum: "{{ claude_agent_release.json.dist.integrity | npm_integrity_checksum }}"
+        dest: "{{ claude_agent_install_dir }}/{{ claude_agent_version }}.tgz"
+        # Not below /tmp, a RAM disk on Raspberry Pi OS
+        tmp_dest: "{{ claude_agent_install_dir }}"
+        owner: root
+        group: root
+        mode: '0600'
+      # In check mode the directories above aren't created yet; the new version directory shows the change
+      when: not ansible_check_mode
+
+    # The package holds the binary, its license and readme under package/
+    - name: Unpack Claude Code
+      ansible.builtin.unarchive:
+        src: "{{ claude_agent_install_dir }}/{{ claude_agent_version }}.tgz"
+        dest: "{{ claude_agent_install_dir }}/{{ claude_agent_version }}"
+        remote_src: true
+        extra_opts: [--strip-components=1, --no-same-owner]
+        owner: root
+        group: root
+      when: not ansible_check_mode
+
+    - name: Remove the download
+      ansible.builtin.file:
+        path: "{{ claude_agent_install_dir }}/{{ claude_agent_version }}.tgz"
+        state: absent
+
+- name: Ensure claude runs the pinned version
+  ansible.builtin.file:
+    src: "{{ claude_agent_install_dir }}/{{ claude_agent_version }}/claude"
+    dest: /usr/local/bin/claude
+    state: link
+    owner: root
+    group: root
+  notify: Restart claude-remote-control
+  # In check mode a new version isn't unpacked, so there is nothing to link to yet
+  when: claude_agent_binary.stat.exists or not ansible_check_mode
+
+- name: Find the installed versions
+  ansible.builtin.find:
+    paths: "{{ claude_agent_install_dir }}"
+    file_type: any
+  register: claude_agent_installed
+
+- name: Remove the other versions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ claude_agent_installed.files | map(attribute='path')
+       | reject('equalto', claude_agent_install_dir ~ '/' ~ claude_agent_version) | list }}
+
+- name: Ensure the configuration directory exists
+  ansible.builtin.file:
+    path: /etc/claude-agent
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The version is Ansible's to change
+- name: Ensure the service's settings are present
+  ansible.builtin.copy:
+    content: |
+      DISABLE_AUTOUPDATER=1
+    dest: /etc/claude-agent/agent.env
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart claude-remote-control
+
+- name: Ensure the service unit is present
+  ansible.builtin.template:
+    src: claude-remote-control.service.j2
+    dest: /etc/systemd/system/claude-remote-control.service
+    owner: root
+    group: root
+    mode: '0644'
+  register: claude_agent_unit
+  notify: Restart claude-remote-control
+
+- name: Check whether claude has logged in
+  ansible.builtin.stat:
+    path: "{{ claude_agent_home }}/.claude/.credentials.json"
+  register: claude_agent_credentials
+
+# Before the login the unit's condition keeps it from running; it starts at the next boot or by hand afterwards.
+# In check mode the unit file above isn't written: on a host without it, systemd can't find the service yet.
+- name: Ensure the service is enabled, and running once claude has logged in
+  ansible.builtin.systemd_service:
+    name: claude-remote-control
+    enabled: true
+    state: "{{ 'started' if claude_agent_credentials.stat.exists else omit }}"
+    daemon_reload: true
+  when:
+    - claude_agent_manage_service | bool
+    - not (ansible_check_mode and claude_agent_unit is changed)
