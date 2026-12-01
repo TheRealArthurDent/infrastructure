@@ -24,8 +24,9 @@
         quiet: true
       tags: always
 
-# The Pi-hole is only talked to through its API, so everything runs on the control node: nothing connects to
-# the Pi itself (raspberry#234).
+# The Pi-hole is only talked to through its API, so everything runs on the control node (raspberry#234). The only
+# connection to the Pi reads the API passwords, which secrets.yaml writes there: no KeePass, so this also runs on the
+# Pi itself.
 - name: Configure the Pi-hole instances via their REST API
   hosts: all
   gather_facts: false
@@ -38,7 +39,9 @@
     pihole_api_busy_errors: [database_error]
     pihole_api_retries: 10
     pihole_api_delay: 3
-    # The instance passwords come from the host's database; the root CA certificate from root_ca_cert (#10).
+    # The instance passwords come from the host (<name>_api_password, written by secrets.yaml); the root CA
+    # certificate from root_ca_cert (#10).
+    setup_pihole_secrets_dir: /etc/docker/infrastructure/secrets
     # An instance with hosts: only belongs to those hosts; without it, to every host.
     pihole_host_instances: >-
       {{ pihole_instances | rejectattr('hosts', 'defined') | list
@@ -53,8 +56,28 @@
     - name: Check the root CA certificate
       ansible.builtin.import_tasks: tasks/root_ca_certificate.yaml
 
-    - name: Get the KeePass credentials
-      ansible.builtin.import_tasks: tasks/keepass_credentials.yaml
+    - name: Read the API passwords of the Pi-hole instances on the host
+      ansible.builtin.slurp:
+        path: "{{ setup_pihole_secrets_dir }}/{{ item.name }}_api_password"
+      loop: "{{ pihole_host_instances }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: pihole_api_passwords
+      become: true
+      failed_when: false
+      no_log: true
+
+    # Before any API call; names the file, never its content
+    - name: Ensure every Pi-hole instance has its API password
+      ansible.builtin.assert:
+        that: item.content is defined
+        fail_msg: >-
+          {{ setup_pihole_secrets_dir }}/{{ item.item.name }}_api_password is missing on {{ inventory_hostname }}.
+          Run secrets.yaml --limit {{ inventory_hostname }} from the machine with the KeePass databases first.
+        quiet: true
+      loop: "{{ pihole_api_passwords.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
 
     - name: Configure Pi-hole from the control node
       delegate_to: localhost

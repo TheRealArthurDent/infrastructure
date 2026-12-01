@@ -1,0 +1,7 @@
+---
+# bootstrap.yaml's check of the secret files secrets.yaml writes, without KeePass. The tasks live next to the ones
+# that write the files (roles/secrets/tasks/check.yaml), with the secrets role's defaults and its list of files.
+- name: Check the secret files of the host
+  ansible.builtin.import_role:
+    name: secrets
+    tasks_from: check

@@ -3,7 +3,8 @@
 The fake speaks just enough of the Pi-hole v6 REST API for the playbook: auth, DNS hosts and CNAME records,
 block lists, the gravity action, groups, clients and domains. It runs over HTTPS with a certificate from a throwaway CA, and the
 playbook reads that CA's certificate from a local file (local_root_ca_cert), like it does the real one (#10). The instance
-passwords come from a throwaway KeePass database.
+passwords come from the secret files secrets.yaml writes on the host, here in a temporary directory read over a local
+connection: the playbook opens no KeePass database.
 The playbook configures several Pi-hole instances (the main one and outbound, raspberry#293), each with its own password.
 """
 import datetime
@@ -23,12 +24,10 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from pykeepass import create_database
 
 ANSIBLE_DIR = Path(__file__).parents[2]
 PIHOLE_PASSWORD = "pihole-secret"
 OUTBOUND_PASSWORD = "outbound-secret"
-KEEPASS_PASSWORD = "test-master-password"
 
 # Query parameters in the list URL: the DELETE path only matches if the playbook encodes them.
 YOYO = "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
@@ -135,18 +134,14 @@ def pki(tmp_path_factory):
     }
 
 
-@pytest.fixture(scope="module")
-def keepass(tmp_path_factory, pki):
-    directory = tmp_path_factory.mktemp("keepass")
-    keyfile = directory / "test.key"
-    keyfile.write_bytes(os.urandom(64))
-    db = directory / "test.kdbx"
-    kp = create_database(str(db), password=KEEPASS_PASSWORD, keyfile=str(keyfile))
-    smart_home = kp.add_group(kp.root_group, "Pihole")
-    kp.add_entry(smart_home, "pihole", "", PIHOLE_PASSWORD)
-    kp.add_entry(smart_home, "outbound", "", OUTBOUND_PASSWORD)
-    kp.save()
-    return {"db": str(db), "key": str(keyfile)}
+@pytest.fixture
+def secrets_dir(tmp_path):
+    """The secret files of the Pi-hole instances, as secrets.yaml writes them into /etc/docker/infrastructure/secrets."""
+    directory = tmp_path / "secrets"
+    directory.mkdir()
+    (directory / "pihole_api_password").write_text(PIHOLE_PASSWORD + "\n")
+    (directory / "outbound_api_password").write_text(OUTBOUND_PASSWORD + "\n")
+    return directory
 
 
 @pytest.fixture(scope="module")
@@ -399,7 +394,7 @@ def serve(pihole, cert):
 
 
 @pytest.fixture
-def run(tmp_path, keepass, pki, root_ca_file):
+def run(tmp_path, secrets_dir, pki, root_ca_file):
     servers = []
 
     def _run(pihole, cert="trusted", desired=None, instances=None, args=(), limit="testbench", root_ca=root_ca_file):
@@ -415,18 +410,18 @@ def run(tmp_path, keepass, pki, root_ca_file):
         extra_vars.write_text(json.dumps({
             "pihole_instances": configured,
             "pihole_api_delay": 0,
-            # No root CA database: the playbook must not open it (#10)
-            "keepass_databases": {name: {"db": keepass["db"], "key": keepass["key"]}
-                                  for name in ("raspberry", "dungeon", "testbench")},
+            # No KeePass at all: the passwords are read from the host's secret files, here over a local connection
+            "keepass_databases": {},
+            "setup_pihole_secrets_dir": str(secrets_dir),
+            "ansible_connection": "local",
+            "ansible_become": False,
             "local_root_ca_cert": root_ca,
         }))
         return subprocess.run(
             # The hosts are not reachable from here: if anything tries to connect to one, the run fails.
             ["ansible-playbook", "setup-pihole.yaml", "--limit", limit, "-e", f"@{extra_vars}", *args],
             cwd=ANSIBLE_DIR,
-            env={**os.environ, "KEEPASS_PASSWORD": KEEPASS_PASSWORD, "KEEPASS_PASSWORD_DUNGEON": KEEPASS_PASSWORD,
-                 "KEEPASS_PASSWORD_TESTBENCH": KEEPASS_PASSWORD,
-                 "ANSIBLE_TIMEOUT": "3"},
+            env={**os.environ, "ANSIBLE_TIMEOUT": "3"},
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -576,11 +571,23 @@ def test_password_never_shows_up_in_output(run):
 
     assert result.returncode == 0, output(result)
     assert PIHOLE_PASSWORD not in output(result)
-    assert KEEPASS_PASSWORD not in output(result)
 
 
 def configured_instances():
     return yaml.safe_load((ANSIBLE_DIR / "configs" / "pihole.yaml").read_text())["pihole_instances"]
+
+
+@pytest.mark.parametrize("instance", ["pihole", "outbound"])
+def test_a_missing_password_file_is_refused_before_the_api_is_contacted(run, secrets_dir, instance):
+    (secrets_dir / f"{instance}_api_password").unlink()
+    main, outbound = FakePihole(), FakePihole(password=OUTBOUND_PASSWORD)
+
+    result = run(None, instances=[("pihole", main, DESIRED), ("outbound", outbound, OUTBOUND_DESIRED)])
+
+    assert result.returncode != 0
+    assert f"{instance}_api_password" in output(result)
+    assert "secrets.yaml" in output(result)
+    assert main.requests == [] and outbound.requests == []
 
 
 def test_block_list_urls_are_not_html_escaped():

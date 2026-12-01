@@ -1,13 +1,14 @@
 ---
 # Configure one Pi-hole instance through its REST API (raspberry#234, raspberry#293), from the control node.
-# Expects pihole_instance (an entry of pihole_instances in configs/pihole.yaml), root_ca_cert and the KeePass
-# credentials from setup-pihole.yaml.
+# Expects pihole_instance (an entry of pihole_instances in configs/pihole.yaml), root_ca_cert and the API passwords
+# setup-pihole.yaml read from the host (pihole_api_passwords).
 
-- name: Get the Pi-hole password from KeePass
+# The file holds the password and one newline (secrets.yaml); only that newline goes.
+- name: Get the Pi-hole password
   ansible.builtin.set_fact:
-    pihole_password: "{{ lookup('keepass', db=keepass_db, password=keepass_password, key=keepass_key,
-                                group='Pihole', title=pihole_instance.keepass_title
-                                | default(pihole_instance.name)) }}"
+    pihole_password: >-
+      {{ (pihole_api_passwords.results | selectattr('item.name', 'equalto', pihole_instance.name) | first).content
+         | b64decode | regex_replace('\n$', '') }}
   no_log: true
 
 - name: Configure the Pi-hole instance {{ pihole_instance.name }}

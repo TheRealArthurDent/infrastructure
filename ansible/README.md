@@ -33,7 +33,8 @@ Contents:
 
 | Playbook | What it does |
 | --- | --- |
-| `bootstrap.yaml` | Roles `ssh`, `base`, `docker`, `secrets`, `argon_fan` (raspi only), `backup_target` (dungeon only), `stack`: SSH port and key-only login, a check that the host has at least `base_swap_min_mb` (1024) MB of swap, DNS fallback while Pi-hole is down, memory cgroup on the kernel command line, packages, sysctl, sudoers, rsnapshot cron, the `atop` recorder (`sudo atop -r /var/log/atop/atop_YYYYMMDD` replays a day, `t`/`T` step through the samples, `b` jumps to a time), Docker, fan control of the Argon ONE V2 case, `.env` files under `/etc/docker/`, nginx/resticprofile config, docker networks, `docker compose up` (tag `stack` for the stack alone) |
+| `secrets.yaml` | Role `secrets`: writes the host's secret files from its KeePass database (`.env` files and Compose secrets under `/etc/docker/`, the restic key pairs, the API passwords `setup-pihole.yaml` and `setup-grafana.yaml` read, and `secrets/host_values.json` with the few host values that stay out of the repo). Besides `check-certificates.yaml` the only playbook that opens KeePass: run it from the machine with the databases on a new host and whenever an entry changes, then `bootstrap.yaml --tags stack` |
+| `bootstrap.yaml` | Roles `ssh`, `base`, `docker`, `secrets_check`, `argon_fan` (raspi only), `backup_target` (dungeon only), `stack`: SSH port and key-only login, a check that the host has at least `base_swap_min_mb` (1024) MB of swap, DNS fallback while Pi-hole is down, memory cgroup on the kernel command line, packages, sysctl, sudoers, rsnapshot cron, the `atop` recorder (`sudo atop -r /var/log/atop/atop_YYYYMMDD` replays a day, `t`/`T` step through the samples, `b` jumps to a time), Docker, fan control of the Argon ONE V2 case, a check that every secret file `secrets.yaml` writes is there (owner and mode included; otherwise it stops with a hint to run `secrets.yaml`), nginx/resticprofile config, docker networks, `docker compose up` (tag `stack` for the stack alone) |
 | `update.yaml` | `apt dist-upgrade` with autoremove; reports when the host needs a reboot. Run on purpose, `bootstrap.yaml` doesn't upgrade packages (raspberry#237) |
 | `check-certificates.yaml` | Copies the root CA from KeePass to the host and into its system trust store, renews `/etc/docker/infrastructure/nginx/<host>.pem` when it expires within 30 days or isn't signed by that CA, restarts nginx and the containers labelled `root-ca.restart-on-change=true` when the root CA changes. Stops on an expired root CA, warns 400 days before it expires, and never issues a host certificate that outlives the root |
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
@@ -75,12 +76,15 @@ You also need:
 Every host reads its secrets from its own KeePass database (host variable `keepass_database`: `raspberry` by default,
 `dungeon` for dungeon, `testbench` for testbench). The root CA (`Domain/rootCA`) has a database of its own,
 `keepass_ca_database` (`ca`, #10), which only `check-certificates.yaml` opens, next to the host's database: that run
-needs both master passwords (`bin/with-keepass` stores one per database). Every other playbook opens only the host's
-database.
+needs both master passwords (`bin/with-keepass` stores one per database). `secrets.yaml` opens only the host's database.
+No other playbook opens KeePass: `bootstrap.yaml`, `update.yaml`, `setup-pihole.yaml` and `setup-grafana.yaml` read
+what they need from the files `secrets.yaml` wrote on the host, so they also run where the databases aren't (on
+testbench itself, for one). They stop with a hint to run `secrets.yaml` when a file is missing.
 
 `setup-pihole.yaml` and `setup-grafana.yaml` verify the Pi-hole and Grafana APIs against the public root CA
 certificate, which they read from a local copy: `local_root_ca_cert` in `local.yaml` (default
-`/usr/local/share/ca-certificates/home-root-ca.crt`, where WSL trusts it after step 4 of "Renewing the root CA" below).
+`/usr/local/share/ca-certificates/home-root-ca.crt`, where WSL trusts it after step 4 of "Renewing the root CA" below;
+on a Pi as control node, the copy `check-certificates.yaml` put into its trust store).
 Both playbooks stop at the start if the file is missing or holds no certificate.
 
 The paths depend on your machine, so they aren't in the repo. Set them once in a local file that git ignores, one
@@ -112,7 +116,7 @@ bin/with-keepass --store            # raspberry; once, and again after changing 
 bin/with-keepass --store dungeon    # the dungeon database
 bin/with-keepass --store testbench  # the testbench database
 bin/with-keepass --store ca         # the root CA database (check-certificates.yaml)
-bin/with-keepass ansible-playbook bootstrap.yaml --limit testbench --check --diff
+bin/with-keepass ansible-playbook secrets.yaml --limit testbench --check --diff
 bin/with-keepass --forget dungeon   # remove one again (default: raspberry)
 ```
 
@@ -203,8 +207,13 @@ ansible testbench -m ping
 # Dry run first, always
 ansible-playbook bootstrap.yaml --limit testbench --check --diff
 
-# Apply: config, Docker, secrets
+# Apply: config, Docker, stack (checks the secret files, opens no KeePass)
 ansible-playbook bootstrap.yaml --limit testbench
+
+# A KeePass entry changed, or a new host: write the secret files, then hand them to the containers
+bin/with-keepass ansible-playbook secrets.yaml --limit testbench --check --diff
+bin/with-keepass ansible-playbook secrets.yaml --limit testbench
+ansible-playbook bootstrap.yaml --limit testbench --tags stack
 
 # OS updates (apt dist-upgrade); tells you when a reboot is needed
 ansible-playbook update.yaml --limit testbench
@@ -216,14 +225,12 @@ ansible-playbook check-certificates.yaml --limit testbench
 # edit configs/pihole.yaml, then
 ansible-playbook setup-pihole.yaml --limit testbench
 # Each instance is reached at <name>.<host> (pihole.testbench, outbound.testbench); set host in its config entry to override
-# Prefix any playbook with bin/with-keepass to skip the KeePass prompt (see KeePass above)
-bin/with-keepass ansible-playbook setup-pihole.yaml --limit testbench
 
 # Change Grafana's data sources, folders, dashboards or alerting (contact point, policy, alert rules) (dungeon, the host
 # running the monitoring component): edit configs/grafana.yaml or configs/grafana/dashboards/, then (check mode
 # reports what it would change)
-bin/with-keepass ansible-playbook setup-grafana.yaml --limit dungeon --check
-bin/with-keepass ansible-playbook setup-grafana.yaml --limit dungeon
+ansible-playbook setup-grafana.yaml --limit dungeon --check
+ansible-playbook setup-grafana.yaml --limit dungeon
 
 # Redeploy / update only the Docker stack (config, networks, compose up; reloads nginx on config changes)
 ansible-playbook bootstrap.yaml --limit testbench --tags stack
@@ -417,7 +424,13 @@ ssh <user>@<ip>
 nothing below the empty mount point. Plug it in and run again. From here raspi's nightly backup works again.
 
 ```sh
-bin/with-keepass ansible-playbook bootstrap.yaml --limit <target> --skip-tags stack --ask-become-pass
+ansible-playbook bootstrap.yaml --limit <target> --skip-tags stack --ask-become-pass
+```
+
+Then write the host's secret files from KeePass:
+
+```sh
+bin/with-keepass ansible-playbook secrets.yaml --limit <target>
 ```
 
 The `ssh` role finds SSH on port 22, moves it to the port from the inventory and continues there. It also turns
@@ -435,7 +448,7 @@ ssh -p <port> <user>@<ip> sudo reboot
 
 Nothing to run as long as the host keeps its restic key pair; this step only explains why the backups work again.
 
-raspi and testbench: the `secrets` role wrote the host's restic key pair from its KeePass entry
+raspi and testbench: `secrets.yaml` wrote the host's restic key pair from its KeePass entry
 (`Backup/Resticprofile SSH`, attachments `id_ed25519` and `id_ed25519.pub`; `resticprofile_ssh_key_title` names another
 entry, see [KeePass](#put-the-restic-key-pairs-into-keepass)). The backup host `dungeon` must accept the public key: it
 is in `backup_target_clients` in `host_vars/dungeon.yaml`, applied by dungeon's playbook. The other way round, the
@@ -450,14 +463,14 @@ dungeon: nothing to do, its repository is local on the SSD.
 
 The stack needs the nginx certificate (the `reverse_proxy` role stops with a message if it is missing). On raspi and
 testbench it also needs `dungeon` to resolve on the Pi (the role looks up its IP at every run); dungeon resolves
-through raspi's Pi-hole, so raspi must be up. `--tags stack` also runs the `secrets` role, so a changed KeePass
-entry reaches its file; a running container only sees it after a restart (`docker restart resticprofile` for the
-restic passphrase).
+through raspi's Pi-hole, so raspi must be up. `--tags stack` first checks the secret files from step 3 and stops if
+one is missing. A changed KeePass entry reaches its file only through `secrets.yaml`; a running container sees it only
+after a restart (`docker restart resticprofile` for the restic passphrase).
 
 ```sh
 bin/with-keepass ansible-playbook check-certificates.yaml --limit <target>
-bin/with-keepass ansible-playbook bootstrap.yaml --limit <target> --tags stack --check --diff
-bin/with-keepass ansible-playbook bootstrap.yaml --limit <target> --tags stack
+ansible-playbook bootstrap.yaml --limit <target> --tags stack --check --diff
+ansible-playbook bootstrap.yaml --limit <target> --tags stack
 ```
 
 The dry run reports `would restore infrastructure: pihole, portainer from snapshot <id>` (dungeon: `portainer`, from
@@ -467,7 +480,7 @@ restore asserts the SSD marker first, so a missing SSD stops the run instead of 
 new host without any snapshot stops here with a hint; skip the restore then:
 
 ```sh
-bin/with-keepass ansible-playbook bootstrap.yaml --limit <target> --tags stack -e skip_infrastructure_restore=true
+ansible-playbook bootstrap.yaml --limit <target> --tags stack -e skip_infrastructure_restore=true
 ```
 
 ### 6. Pi-hole
@@ -477,13 +490,13 @@ this provisions its `outbound` instance (`https://outbound.dungeon`). The CNAME 
 Pi-hole, so run `setup-pihole.yaml --limit raspi` (the user's job) before dungeon's first run.
 
 ```sh
-bin/with-keepass ansible-playbook setup-pihole.yaml --limit <target>
+ansible-playbook setup-pihole.yaml --limit <target>
 ```
 
 A second stack run ends with `changed=0`, since the marker makes the restore a no-op:
 
 ```sh
-bin/with-keepass ansible-playbook bootstrap.yaml --limit <target> --tags stack
+ansible-playbook bootstrap.yaml --limit <target> --tags stack
 ```
 
 ### 7. App stacks (restore their volumes)
@@ -521,7 +534,7 @@ ssh -p <port> <user>@<ip> docker logs resticprofile
 A second run of the whole bootstrap, without tags, must report `changed=0`:
 
 ```sh
-bin/with-keepass ansible-playbook bootstrap.yaml --limit <target>
+ansible-playbook bootstrap.yaml --limit <target>
 ```
 
 ## dungeon
@@ -575,7 +588,7 @@ Order after merging this change, because the new key and DNS entries are prerequ
 # 1. The CA-signed certificate replaces the self-signed one (opens raspi's database for the root CA)
 bin/with-keepass ansible-playbook check-certificates.yaml --limit dungeon
 # 2. Dry run, read the diff
-bin/with-keepass ansible-playbook bootstrap.yaml --limit dungeon --check --diff
+ansible-playbook bootstrap.yaml --limit dungeon --check --diff
 ```
 
 The dry run tells you in a debug line that the marker `/media/backup/.backup-ssd` is created by the real run (and, on a
@@ -588,11 +601,11 @@ sudo cp -a /etc/docker/infrastructure/portainer/data /root/portainer-data.pre-ta
 
 ```sh
 # 3. The real run
-bin/with-keepass ansible-playbook bootstrap.yaml --limit dungeon
+ansible-playbook bootstrap.yaml --limit dungeon
 # 4. A second run must end with changed=0
-bin/with-keepass ansible-playbook bootstrap.yaml --limit dungeon
+ansible-playbook bootstrap.yaml --limit dungeon
 # 5. Outbound Pi-hole
-bin/with-keepass ansible-playbook setup-pihole.yaml --limit dungeon
+ansible-playbook setup-pihole.yaml --limit dungeon
 ```
 
 What to expect: the images move to the pinned versions (nginx 1.29 to 1.31, portainer 2.35 to 2.45). The first real run
@@ -700,7 +713,7 @@ Options and failures:
   ```
 
   ```sh
-  bin/with-keepass ansible-playbook bootstrap.yaml --limit <target> --tags stack -e infrastructure_restore_snapshot=<id>
+  ansible-playbook bootstrap.yaml --limit <target> --tags stack -e infrastructure_restore_snapshot=<id>
   ```
 
 - `-e skip_infrastructure_restore=true`: a new host with nothing to restore; only writes the marker (step 5).

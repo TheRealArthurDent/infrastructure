@@ -27,8 +27,9 @@
 # Sets up the Grafana of the monitoring component (#39, smart-home#11) from configs/grafana.yaml and
 # configs/grafana/dashboards/: data sources, folders, dashboards, contact points, the notification policy and the alert
 # rules, and deletes what Grafana holds beyond them.
-# Grafana is only talked to through its HTTP API, as admin, so everything runs on the control node: nothing connects
-# to the Pi itself. Run it after the stack is up (bootstrap.yaml --tags stack).
+# Grafana is only talked to through its HTTP API, as admin, so everything runs on the control node. The only
+# connection to the Pi reads the admin password and the Discord webhook, which secrets.yaml writes there: no KeePass, so
+# this also runs on the Pi itself. Run it after the stack is up (bootstrap.yaml --tags stack).
 - name: Configure Grafana via its HTTP API
   hosts: all
   gather_facts: false
@@ -37,6 +38,8 @@
     grafana_api_url: "https://grafana.{{ inventory_hostname }}"
     grafana_api_retries: 30
     grafana_api_delay: 2
+    # Written by secrets.yaml
+    setup_grafana_secrets_dir: /etc/docker/infrastructure/secrets
     # <folder uid>/<dashboard uid> of every dashboard file: the files in the directory of each folder
     # (tests/unit/test_grafana_config.py keeps directories outside grafana_folders out)
     grafana_dashboards: >-
@@ -51,11 +54,10 @@
 
   tasks:
     # Under names of their own, so the roles' defaults don't outrank host_vars
-    - name: Load the defaults of the stack and secrets roles
+    - name: Load the defaults of the stack role
       ansible.builtin.include_vars:
-        file: "roles/{{ item }}/defaults/main.yaml"
-        name: "grafana_{{ item }}_defaults"
-      loop: [stack, secrets]
+        file: roles/stack/defaults/main.yaml
+        name: grafana_stack_defaults
 
     - name: Ensure the host runs Grafana
       ansible.builtin.assert:
@@ -73,32 +75,32 @@
     - name: Check the root CA certificate
       ansible.builtin.import_tasks: tasks/root_ca_certificate.yaml
 
-    - name: Get the KeePass credentials
-      ansible.builtin.import_tasks: tasks/keepass_credentials.yaml
-
-    # The monitoring's Discord webhook, for Grafana's contact point
-    - name: Get the Grafana admin password and the Discord webhook from KeePass
-      ansible.builtin.set_fact:
-        grafana_admin_password: >-
-          {{ lookup('keepass', db=keepass_db, password=keepass_password, key=keepass_key, group='Monitoring',
-                    title=grafana_admin_title) }}
-        grafana_discord_webhook_id: >-
-          {{ lookup('keepass', db=keepass_db, password=keepass_password, key=keepass_key, group='Discord',
-                    title=grafana_webhook_title, field='id') }}
-        grafana_discord_webhook_token: >-
-          {{ lookup('keepass', db=keepass_db, password=keepass_password, key=keepass_key, group='Discord',
-                    title=grafana_webhook_title, field='token') }}
-      vars:
-        grafana_admin_title: >-
-          {{ monitoring_grafana_admin_title | default(grafana_secrets_defaults.monitoring_grafana_admin_title) }}
-        grafana_webhook_title: >-
-          {{ discord_monitoring_webhook_title | default(grafana_secrets_defaults.discord_monitoring_webhook_title) }}
+    - name: Read the Grafana admin password and the Discord webhook on the host
+      ansible.builtin.slurp:
+        path: "{{ setup_grafana_secrets_dir }}/{{ item }}"
+      loop: [grafana_admin_password, grafana_discord_webhook_url]
+      register: grafana_secret_files
+      become: true
+      failed_when: false
       no_log: true
 
-    - name: Build the Discord webhook URL
+    # Before anything is contacted; names the file, never its content
+    - name: Ensure the Grafana secret files are there
+      ansible.builtin.assert:
+        that: item.content is defined
+        fail_msg: >-
+          {{ setup_grafana_secrets_dir }}/{{ item.item }} is missing on {{ inventory_hostname }}. Run secrets.yaml
+          --limit {{ inventory_hostname }} from the machine with the KeePass databases first.
+        quiet: true
+      loop: "{{ grafana_secret_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # The admin password has no trailing newline (Grafana reads the same file), the webhook file one.
+    - name: Use the Grafana admin password and the Discord webhook
       ansible.builtin.set_fact:
-        grafana_discord_webhook_url: >-
-          https://discord.com/api/webhooks/{{ grafana_discord_webhook_id }}/{{ grafana_discord_webhook_token }}
+        grafana_admin_password: "{{ grafana_secret_files.results[0].content | b64decode }}"
+        grafana_discord_webhook_url: "{{ grafana_secret_files.results[1].content | b64decode | trim }}"
       no_log: true
 
     - name: Configure Grafana from the control node
