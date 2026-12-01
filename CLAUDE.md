@@ -78,8 +78,8 @@ the `secrets` role writes goes into that list, or `test_secrets_check.py` fails;
 user's git-ignored `ansible/inventory/group_vars/all/local.yaml`; the master passwords come from `KEEPASS_PASSWORD`
 (`raspberry`) and `KEEPASS_PASSWORD_<NAME>` (e.g. `KEEPASS_PASSWORD_DUNGEON`), which `ansible/bin/with-keepass`
 sets from Windows Credential Manager, or a prompt. The entries each database needs are in `ansible/README.md`. There
-is no ansible-vault (raspberry#241 was dropped). Never run `with-keepass --store`/`--forget` or read a stored password yourself. Never commit secrets, and never print them: every task that handles secret values
-needs `no_log: true`.
+is no ansible-vault (raspberry#241 was dropped). Never run `with-keepass --store`/`--forget` or read a stored password
+yourself. Never commit secrets, and never print them: every task that handles secret values needs `no_log: true`.
 
 ## Commands
 
