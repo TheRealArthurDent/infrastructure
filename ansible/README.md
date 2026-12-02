@@ -342,10 +342,12 @@ ansible-playbook bootstrap.yaml --limit testbench --check --diff
 ansible-playbook bootstrap.yaml --limit testbench
 # on testbench:
 sudo -iu claude claude auth login
+sudo -iu claude bash -c 'cd ~/src && claude'   # accept the workspace trust dialog, then /exit
 sudo systemctl start claude-remote-control
 ```
 
-The login is a full `claude auth login`: Remote Control doesn't take a long-lived token (`claude setup-token`). A
+The login is a full `claude auth login`: Remote Control doesn't take a long-lived token (`claude setup-token`). Remote
+Control also refuses to start in a workspace nobody has trusted yet, which only an interactive `claude` asks for. A
 change of version, settings or unit restarts the service, which ends the open sessions.
 
 ## Stack components
