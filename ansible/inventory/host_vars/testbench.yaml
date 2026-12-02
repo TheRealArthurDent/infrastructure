@@ -19,3 +19,5 @@ certificate_check_subdomains: [pihole, portainer, iobroker, node-red, homeassist
 # Claude Code with Remote Control (claude_agent role), its GitHub and Home Assistant tokens written by secrets.yaml
 claude_agent_enabled: true
 secrets_claude_agent: true
+# The Docker API, read-only, for Claude on the host (not in the docker group)
+docker_socket_proxy_host_port: 2375

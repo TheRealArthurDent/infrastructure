@@ -12,7 +12,8 @@
 
 - name: Ensure the tools Claude works with are installed
   ansible.builtin.apt:
-    name: [git, gh, python3-venv, tmux]
+    # acl: Ansible's become to claude, an unprivileged user
+    name: [git, gh, python3-venv, tmux, acl]
     state: present
     update_cache: true
     cache_valid_time: 86400
@@ -154,6 +155,52 @@
     {{ claude_agent_installed.files | map(attribute='path')
        | reject('equalto', claude_agent_install_dir ~ '/' ~ claude_agent_version) | list }}
 
+- name: Ensure claude's working copies and Claude config
+  ansible.builtin.include_tasks:
+    file: workspace.yaml
+    apply:
+      become: true
+      become_user: "{{ claude_agent_user }}"
+
+- name: Ensure ha-mcp is installed
+  ansible.builtin.pip:
+    name: "ha-mcp=={{ claude_agent_ha_mcp_version }}"
+    virtualenv: "{{ claude_agent_ha_mcp_dir }}/{{ claude_agent_ha_mcp_version }}"
+    virtualenv_command: python3 -m venv
+
+- name: Find the installed ha-mcp versions
+  ansible.builtin.find:
+    paths: "{{ claude_agent_ha_mcp_dir }}"
+    file_type: directory
+  register: claude_agent_ha_mcp_installed
+
+- name: Remove the other ha-mcp versions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ claude_agent_ha_mcp_installed.files | map(attribute='path')
+       | reject('equalto', claude_agent_ha_mcp_dir ~ '/' ~ claude_agent_ha_mcp_version) | list }}
+
+- name: Ensure Claude Code's managed config directory exists
+  ansible.builtin.file:
+    path: /etc/claude-code
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The only MCP server Claude Code starts on the host: the servers of the repositories' .mcp.json need Docker. The token
+# comes from the service's environment.
+- name: Ensure the managed MCP config is present
+  ansible.builtin.template:
+    src: managed-mcp.json.j2
+    dest: /etc/claude-code/managed-mcp.json
+    owner: root
+    group: root
+    mode: '0644'
+    validate: python3 -m json.tool %s
+
 - name: Ensure the configuration directory exists
   ansible.builtin.file:
     path: /etc/claude-agent
@@ -162,11 +209,9 @@
     group: root
     mode: '0755'
 
-# The version is Ansible's to change
 - name: Ensure the service's settings are present
-  ansible.builtin.copy:
-    content: |
-      DISABLE_AUTOUPDATER=1
+  ansible.builtin.template:
+    src: agent.env.j2
     dest: /etc/claude-agent/agent.env
     owner: root
     group: root

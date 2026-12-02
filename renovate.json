@@ -7,11 +7,11 @@
   },
   "customManagers": [
     {
-      "description": "Claude Code's version in the claude_agent role. The role installs the native binary of that version's platform package.",
+      "description": "The versions the claude_agent role pins: Claude Code (npm; the role installs the native binary of that version's platform package) and ha-mcp (PyPI).",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)roles/claude_agent/defaults/main\\.yaml$/"],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+claude_agent_version: (?<currentValue>\\S+)"
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+\\w+: (?<currentValue>\\S+)"
       ]
     }
   ],

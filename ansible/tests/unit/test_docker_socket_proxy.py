@@ -60,9 +60,29 @@ def test_the_proxy_is_hardened_and_unreachable_from_outside(compose):
     assert proxy["tmpfs"] == ["/run"]
     assert proxy["cap_drop"] == ["ALL"]
     assert proxy["security_opt"] == ["no-new-privileges:true"]
+    assert compose["networks"]["docker-api"] == {"name": "docker-api", "internal": True}
+
+
+@pytest.fixture(scope="module", params=["raspi", "dungeon"])
+def production_compose(request, tmp_path_factory):
+    tree = rendered_tree(tmp_path_factory.mktemp(request.param + "-ports"), request.param)
+    return yaml.safe_load(tree["docker-compose.yaml"])
+
+
+def test_the_proxy_has_no_port_in_production(production_compose):
+    proxy = production_compose["services"]["docker-socket-proxy"]
     assert "ports" not in proxy
     assert proxy["networks"] == ["docker-api"]
-    assert compose["networks"]["docker-api"] == {"name": "docker-api", "internal": True}
+
+
+def test_on_testbench_the_proxy_listens_on_the_loopback_only(tmp_path):
+    # For Claude on the host (claude_agent), which isn't in the docker group
+    compose = yaml.safe_load(rendered_tree(tmp_path, "testbench")["docker-compose.yaml"])
+    proxy = compose["services"]["docker-socket-proxy"]
+    assert proxy["ports"] == ["127.0.0.1:2375:2375"]
+    # A port needs a network that isn't internal
+    assert sorted(proxy["networks"]) == ["docker-api", "docker-api-host"]
+    assert compose["networks"]["docker-api-host"] == {"name": "docker-api-host"}
 
 
 def test_healthmonitor_reads_the_docker_api_through_the_proxy(compose):
