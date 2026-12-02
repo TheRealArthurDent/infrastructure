@@ -12,8 +12,8 @@
 
 - name: Ensure the tools Claude works with are installed
   ansible.builtin.apt:
-    # acl: Ansible's become to claude, an unprivileged user
-    name: [git, gh, python3-venv, tmux, acl]
+    # acl: Ansible's become to claude, an unprivileged user; python3-packaging: Ansible's pip module
+    name: [git, gh, python3-venv, tmux, acl, python3-packaging]
     state: present
     update_cache: true
     cache_valid_time: 86400
