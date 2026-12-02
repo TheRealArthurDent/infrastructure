@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Claude Code Remote Control
+Wants=network-online.target
+After=network-online.target
+# Runs once the user has logged in (sudo -iu {{ claude_agent_user }} claude auth login)
+ConditionPathExists={{ claude_agent_home }}/.claude/.credentials.json
+
+[Service]
+User={{ claude_agent_user }}
+Group={{ claude_agent_user }}
+WorkingDirectory={{ claude_agent_home }}/src
+EnvironmentFile=/etc/claude-agent/agent.env
+EnvironmentFile=/etc/claude-agent/env
+ExecStart=/usr/local/bin/claude remote-control
+Restart=on-failure
+RestartSec=30
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths={{ claude_agent_home }}
+PrivateTmp=yes
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

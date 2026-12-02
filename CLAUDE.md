@@ -38,7 +38,8 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
   (`templates/docker-compose.yaml.j2`); `stack` merges them, restores and runs `docker compose up`.
   `stack_components` (default: all but `monitoring`) switches them per host in `host_vars`: raspi and testbench run
   the default, dungeon all but `pihole`, plus `monitoring`. The host role `backup_target` (dungeon only) mounts the
-  backup SSD and creates the `restic` user.
+  backup SSD and creates the `restic` user. The host role `claude_agent` (testbench only) installs Claude Code with
+  Remote Control as the user `claude` (pinned version, Renovate).
 - `ansible/molecule/default/` – container-based role tests
 - `ansible/tests/unit/` – pytest tests (KeePass lookup, `--limit` guard, templates, Claude hook, rulesets,
   repo settings, repo hygiene)

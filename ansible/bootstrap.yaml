@@ -42,5 +42,8 @@
     # Only hosts in the Argon ONE V2 case (raspberry#325)
     - role: argon_fan
       when: argon_fan_enabled | default(false) | bool
+    # Only the test host: Claude Code with Remote Control
+    - role: claude_agent
+      when: claude_agent_enabled | default(false) | bool
     - role: stack
       tags: stack

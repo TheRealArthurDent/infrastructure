@@ -5,6 +5,16 @@
     "description": "The stack's compose file only exists as its components' Jinja fragments, roles/<component>/templates/docker-compose.yaml.j2 (raspberry#238, #14).",
     "managerFilePatterns": ["/(^|/)docker-compose\\.yaml\\.j2$/"]
   },
+  "customManagers": [
+    {
+      "description": "Claude Code's version in the claude_agent role. The role installs the native binary of that version's platform package.",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)roles/claude_agent/defaults/main\\.yaml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+claude_agent_version: (?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "The Docker socket proxy: updates wait a month, keep the digest pinned and are merged by hand. linuxserver's tags are <HAProxy version>-r<build>-ls<image revision>.",
@@ -19,6 +29,12 @@
       "description": "Update the Ansible dev tools together: ansible-lint in requirements.txt and .pre-commit-config.yaml (so local runs, pre-commit and CI use the same version), and molecule and molecule-plugins, which are usually released alongside it.",
       "groupName": "ansible-devtools",
       "matchPackageNames": ["ansible-lint", "ansible/ansible-lint", "molecule", "molecule-plugins"]
+    },
+    {
+      "description": "Claude Code is released almost daily: on testbench, one update a week is enough, three days after its release.",
+      "matchPackageNames": ["@anthropic-ai/claude-code"],
+      "minimumReleaseAge": "3 days",
+      "schedule": ["before 6am on monday"]
     },
     {
       "description": "Update ansible-core in requirements.txt and the ansible-lint pre-commit hook together.",
