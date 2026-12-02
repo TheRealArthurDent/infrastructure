@@ -27,11 +27,23 @@ services:
         limits:
           memory: "{{ docker_socket_proxy_memory_limit }}"
     restart: unless-stopped
+    # {% if docker_socket_proxy_host_port | string | length > 0 +%}
+    ports:
+      - "127.0.0.1:{{ docker_socket_proxy_host_port }}:2375"
+    # {% endif +%}
     networks:
       - docker-api
+      # {% if docker_socket_proxy_host_port | string | length > 0 +%}
+      # Docker publishes no port from an internal network
+      - docker-api-host
+      # {% endif +%}
 
 networks:
   # Only the proxy and its clients; no internet, no nginx
   docker-api:
     name: docker-api
     internal: true
+  # {% if docker_socket_proxy_host_port | string | length > 0 +%}
+  docker-api-host:
+    name: docker-api-host
+  # {% endif +%}

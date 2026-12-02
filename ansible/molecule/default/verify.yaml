@@ -826,7 +826,9 @@
         that:
           - socket_services == ['docker-socket-proxy', 'portainer']
           - proxy.environment.POST == '0'
-          - proxy.networks == ['docker-api']
+          # Plus docker-api-host for the loopback port where Claude runs (claude_agent), checked there
+          - proxy.networks | reject('eq', 'docker-api-host') | list == ['docker-api']
+          - (proxy.ports is defined) == (docker_socket_proxy_host_port | default('') | string | length > 0)
           - compose.networks['docker-api'].internal
           - "'DOCKER_HOST=tcp://docker-socket-proxy:2375' in compose.services.healthmonitor.environment"
           - compose.services.healthmonitor.networks | sort == ['docker-api', 'outbound']
@@ -1686,8 +1688,10 @@
   vars:
     # raspi-trixie stands in for testbench, the only host with Claude
     has_claude: "{{ claude_agent_enabled | default(false) | bool }}"
-    claude_version: >-
-      {{ (lookup('ansible.builtin.file', 'roles/claude_agent/defaults/main.yaml') | from_yaml).claude_agent_version }}
+    claude_defaults_file: roles/claude_agent/defaults/main.yaml
+    claude_version: "{{ (lookup('ansible.builtin.file', claude_defaults_file) | from_yaml).claude_agent_version }}"
+    ha_mcp_version: >-
+      {{ (lookup('ansible.builtin.file', claude_defaults_file) | from_yaml).claude_agent_ha_mcp_version }}
   tasks:
     - name: Read the claude user
       ansible.builtin.getent:
@@ -1871,4 +1875,124 @@
         - PrivateTmp=yes
         - MemoryMax=768M
         - WantedBy=multi-user.target
+      when: has_claude
+
+    - name: Stat the working copies
+      ansible.builtin.stat:
+        path: "/home/claude/src/{{ item }}"
+      register: claude_repos
+      loop:
+        - smart-home/.git
+        - smart-home/.venv/bin/ansible-playbook
+        - homelab-engineering/.git
+        - homelab-engineering/.venv/bin/pytest
+        - ../.ansible/collections/ansible_collections/community/docker
+      when: has_claude
+
+    - name: Check the working copies have their venvs and collections, owned by claude
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.pw_name == 'claude'
+        fail_msg: "{{ item.item }}: {{ item.stat }}"
+      loop: "{{ claude_repos.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: has_claude
+
+    - name: Read claude's Claude settings
+      ansible.builtin.slurp:
+        src: /home/claude/.claude/settings.json
+      register: claude_settings
+      when: has_claude
+
+    - name: Stat the guard
+      ansible.builtin.stat:
+        path: /home/claude/.claude/hooks/guard.py
+      register: claude_guard
+      when: has_claude
+
+    # homelab-engineering's install-claude-config.sh
+    - name: Check the shared Claude config with the guard is installed
+      ansible.builtin.assert:
+        that:
+          - claude_guard.stat.exists
+          - claude_guard.stat.pw_name == 'claude'
+          - settings.hooks.PreToolUse | map(attribute='hooks') | flatten | map(attribute='command')
+            | select('search', 'guard.py') | list | length > 0
+        fail_msg: "{{ settings | to_json }}"
+      vars:
+        settings: "{{ claude_settings.content | b64decode | from_json }}"
+      when: has_claude
+
+    - name: Read claude's git config
+      ansible.builtin.command:
+        cmd: sudo -u claude -H git config --get-all credential.https://github.com.helper
+        chdir: /
+      register: claude_git_helper
+      changed_when: false
+      when: has_claude
+
+    - name: Check git gets GitHub credentials from gh
+      ansible.builtin.assert:
+        that: claude_git_helper.stdout_lines == ['', '!/usr/bin/gh auth git-credential']
+        fail_msg: "{{ claude_git_helper.stdout_lines | to_json }}"
+      when: has_claude
+
+    - name: Check ha-mcp imports in its venv
+      ansible.builtin.command: "/opt/ha-mcp/{{ ha_mcp_version }}/bin/python -c 'import ha_mcp'"
+      changed_when: false
+      when: has_claude
+
+    - name: Read the managed MCP config
+      ansible.builtin.slurp:
+        src: /etc/claude-code/managed-mcp.json
+      register: claude_managed_mcp
+      when: has_claude
+
+    # The only server, the host's own Home Assistant; the token from the service's environment
+    - name: Check the managed MCP config starts ha-mcp for the host's Home Assistant
+      ansible.builtin.assert:
+        that:
+          - servers.keys() | list == ['ha-raspi-trixie']
+          - server.command == '/opt/ha-mcp/' ~ ha_mcp_version ~ '/bin/ha-mcp'
+          - server.env.HOMEASSISTANT_URL == 'https://homeassistant.raspi-trixie'
+          - server.env.HOMEASSISTANT_TOKEN == '${HA_RASPI_TRIXIE_TOKEN}'
+          - server.env.SSL_CERT_FILE == '/etc/ssl/certs/ca-certificates.crt'
+        fail_msg: "{{ servers | to_json }}"
+      vars:
+        servers: "{{ (claude_managed_mcp.content | b64decode | from_json).mcpServers }}"
+        server: "{{ servers['ha-raspi-trixie'] }}"
+      when: has_claude
+
+    - name: Read the service's settings
+      ansible.builtin.slurp:
+        src: /etc/claude-agent/agent.env
+      register: claude_agent_env
+      when: has_claude
+
+    - name: Check the service reaches the Docker API through the proxy and waits for MCP servers
+      ansible.builtin.assert:
+        that:
+          - "'DOCKER_HOST=tcp://127.0.0.1:2375' in lines"
+          - "'MCP_TIMEOUT=60000' in lines"
+        fail_msg: "{{ lines | to_json }}"
+      vars:
+        lines: "{{ (claude_agent_env.content | b64decode).splitlines() }}"
+      when: has_claude
+
+    - name: Read the stack's compose file
+      ansible.builtin.slurp:
+        src: /etc/docker/infrastructure/compose/docker-compose.yaml
+      register: claude_compose
+      when: has_claude
+
+    - name: Check the proxy listens on the loopback for claude
+      ansible.builtin.assert:
+        that:
+          - proxy.ports == ['127.0.0.1:2375:2375']
+          - proxy.networks | sort == ['docker-api', 'docker-api-host']
+        fail_msg: "{{ proxy | to_json }}"
+      vars:
+        proxy: "{{ (claude_compose.content | b64decode | from_yaml).services['docker-socket-proxy'] }}"
       when: has_claude

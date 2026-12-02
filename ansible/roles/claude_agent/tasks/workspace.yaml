@@ -1,0 +1,59 @@
+---
+# Claude's working copies of the repositories, with their tools, and the shared Claude config. Everything here runs as
+# claude and stays in its home.
+
+# ~/.config/git/config: ~/.gitconfig stays Claude's own
+- name: Ensure git's config directory exists
+  ansible.builtin.file:
+    path: "{{ claude_agent_home }}/.config/git"
+    state: directory
+    mode: '0755'
+
+- name: Ensure git knows claude and gets GitHub credentials from gh
+  ansible.builtin.template:
+    src: gitconfig.j2
+    dest: "{{ claude_agent_home }}/.config/git/config"
+    mode: '0644'
+
+- name: Ensure the repositories are cloned
+  ansible.builtin.git:
+    repo: "https://github.com/{{ claude_agent_github_owner }}/{{ item }}.git"
+    dest: "{{ claude_agent_home }}/src/{{ item }}"
+    version: main
+    update: false
+  loop: "{{ claude_agent_repos }}"
+
+- name: Ensure each repository has its venv
+  ansible.builtin.pip:
+    requirements: "{{ claude_agent_home }}/src/{{ item }}/requirements.txt"
+    virtualenv: "{{ claude_agent_home }}/src/{{ item }}/.venv"
+    virtualenv_command: python3 -m venv
+  loop: "{{ claude_agent_repos }}"
+  # In check mode a new clone isn't there yet
+  when: not ansible_check_mode
+
+- name: Find the repositories with Ansible collections
+  ansible.builtin.stat:
+    path: "{{ claude_agent_home }}/src/{{ item }}/ansible/requirements.yaml"
+  loop: "{{ claude_agent_repos }}"
+  register: claude_agent_collection_files
+
+# Into ~/.ansible/collections, shared by the repositories
+- name: Ensure the Ansible collections are installed
+  ansible.builtin.command:
+    cmd: .venv/bin/ansible-galaxy collection install -r ansible/requirements.yaml
+    chdir: "{{ claude_agent_home }}/src/{{ item.item }}"
+  loop: "{{ claude_agent_collection_files.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: claude_agent_collections
+  changed_when: "'Nothing to do' not in claude_agent_collections.stdout"
+  when: not ansible_check_mode
+
+# Once: later versions come with a pull and a run of the script, like on the dev machine
+- name: Ensure the shared Claude config is installed
+  ansible.builtin.command:
+    cmd: bash setup/install-claude-config.sh
+    chdir: "{{ claude_agent_home }}/src/{{ claude_agent_config_repo }}"
+    creates: "{{ claude_agent_home }}/.claude/hooks/guard.py"
+  when: not ansible_check_mode

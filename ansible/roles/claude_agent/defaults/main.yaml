@@ -25,5 +25,26 @@ claude_agent_ssh_from:
   - "::1"
   - "{{ ansible_facts['default_ipv4']['address'] }}"
 
+# The repositories cloned into ~/src (from main, never updated by the role: they are Claude's working copies), each
+# with its venv from requirements.txt and the Ansible collections of ansible/requirements.yaml
+claude_agent_github_owner: TheRealArthurDent
+claude_agent_repos: [infrastructure, smart-home, private-cloud, homelab-engineering]
+# Its setup/install-claude-config.sh installs the shared Claude config into ~/.claude once: the guard and its hosts
+# policy, the user-wide CLAUDE.md, skills and agents
+claude_agent_config_repo: homelab-engineering
+# The author of Claude's commits; pushes and pull requests go through the GitHub token (GH_TOKEN)
+claude_agent_git_name: Claude on {{ inventory_hostname }}
+claude_agent_git_email: "{{ claude_agent_user }}@{{ inventory_hostname }}.invalid"
+
+# Home Assistant's MCP server for the host's own Home Assistant, in a venv owned by root. Claude Code's managed MCP
+# config (/etc/claude-code/managed-mcp.json) lists it as the only server. smart-home's .mcp.json runs the same version
+# as a container on the dev machine; test_claude_agent.py keeps them in line.
+# renovate: datasource=pypi depName=ha-mcp
+claude_agent_ha_mcp_version: 9.2.0
+claude_agent_ha_mcp_dir: /opt/ha-mcp
+claude_agent_homeassistant_url: https://homeassistant.{{ inventory_hostname }}
+# MCP servers start slower on a Pi than on the dev machine (ms)
+claude_agent_mcp_timeout: 60000
+
 # Enable and start the service (false in Molecule: no systemd in the container)
 claude_agent_manage_service: true

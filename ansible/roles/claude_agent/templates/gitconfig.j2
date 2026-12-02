@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+[user]
+	name = {{ claude_agent_git_name }}
+	email = {{ claude_agent_git_email }}
+# gh hands git the service's GH_TOKEN
+[credential "https://github.com"]
+	helper =
+	helper = !/usr/bin/gh auth git-credential

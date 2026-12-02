@@ -62,6 +62,9 @@ provisioner:
         # Like host_vars/testbench.yaml: Claude with Remote Control, its tokens from the secrets role
         claude_agent_enabled: true
         secrets_claude_agent: true
+        docker_socket_proxy_host_port: 2375
+        # Two of the four repositories: smart-home with its collection, homelab-engineering with the Claude config
+        claude_agent_repos: [smart-home, homelab-engineering]
         # Like group_vars/all/monitoring.yaml: the agent writes to dungeon, resolved through etc_hosts above
         monitoring_agent_central_host: dungeon
       dungeon-trixie:

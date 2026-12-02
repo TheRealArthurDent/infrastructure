@@ -322,7 +322,17 @@ session on testbench can be started from the Claude app:
   package, checked against the registry's sha512, below `/opt/claude-code/` and owned by root, self-updates off;
 - the service `claude-remote-control` (hardened systemd unit, `MemoryMax=768M`), which reads the GitHub and Home
   Assistant tokens from `/etc/claude-agent/env` (written by `secrets.yaml` with `secrets_claude_agent`) and starts
-  once `claude` has logged in.
+  once `claude` has logged in;
+- the repositories infrastructure, smart-home, private-cloud and homelab-engineering in `~/src`, cloned once from
+  `main` (the role never pulls: they are Claude's working copies), each with its `.venv` and the Ansible collections;
+- homelab-engineering's shared Claude config (guard, hosts policy, user-wide CLAUDE.md, skills), installed once with
+  `setup/install-claude-config.sh`; after a change there, pull and run the script again on testbench;
+- git as `Claude on testbench`, with GitHub credentials from `gh` (the token in `GH_TOKEN`);
+- Home Assistant's MCP server `ha-mcp` (`claude_agent_ha_mcp_version`, Renovate, the same version as smart-home's
+  `.mcp.json`) in a venv below `/opt/ha-mcp/`, for testbench's own Home Assistant. `/etc/claude-code/managed-mcp.json`
+  makes it the only MCP server Claude starts there; the repositories' `.mcp.json` servers need Docker;
+- the Docker API, read-only, through `docker_socket_proxy` on `127.0.0.1:2375` (`docker_socket_proxy_host_port`,
+  `DOCKER_HOST` in the service's environment).
 
 Setup, once the KeePass entries are in the `testbench` database:
 
@@ -330,7 +340,7 @@ Setup, once the KeePass entries are in the `testbench` database:
 bin/with-keepass ansible-playbook secrets.yaml --limit testbench
 ansible-playbook bootstrap.yaml --limit testbench --check --diff
 ansible-playbook bootstrap.yaml --limit testbench
-# on testbench, after the follow-up that installs the shared Claude config:
+# on testbench:
 sudo -iu claude claude auth login
 sudo systemctl start claude-remote-control
 ```
