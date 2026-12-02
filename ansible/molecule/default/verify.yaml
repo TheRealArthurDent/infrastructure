@@ -826,7 +826,9 @@
         that:
           - socket_services == ['docker-socket-proxy', 'portainer']
           - proxy.environment.POST == '0'
-          - proxy.networks == ['docker-api']
+          # Plus docker-api-host for the loopback port where Claude runs (claude_agent), checked there
+          - proxy.networks | reject('eq', 'docker-api-host') | list == ['docker-api']
+          - (proxy.ports is defined) == (docker_socket_proxy_host_port | default('') | string | length > 0)
           - compose.networks['docker-api'].internal
           - "'DOCKER_HOST=tcp://docker-socket-proxy:2375' in compose.services.healthmonitor.environment"
           - compose.services.healthmonitor.networks | sort == ['docker-api', 'outbound']
