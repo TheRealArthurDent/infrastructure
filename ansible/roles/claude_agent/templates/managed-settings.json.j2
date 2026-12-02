@@ -1,0 +1,7 @@
+{
+  "deniedMcpServers": [
+{% for name in claude_agent_denied_mcp_servers %}
+    {"serverName": "{{ name }}"}{{ "," if not loop.last }}
+{% endfor %}
+  ]
+}

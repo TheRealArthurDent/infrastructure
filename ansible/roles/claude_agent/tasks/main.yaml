@@ -193,16 +193,37 @@
     group: root
     mode: '0755'
 
-# The only MCP server Claude Code starts on the host: the servers of the repositories' .mcp.json need Docker. The token
-# comes from the service's environment.
-- name: Ensure the managed MCP config is present
+# A managed-mcp.json takes exclusive control of MCP servers, the sessions' own tools included (an earlier version of
+# this role wrote one)
+- name: Ensure Claude Code has no managed MCP config
+  ansible.builtin.file:
+    path: /etc/claude-code/managed-mcp.json
+    state: absent
+
+- name: Ensure Claude Code denies the Docker MCP servers of the repositories
   ansible.builtin.template:
-    src: managed-mcp.json.j2
-    dest: /etc/claude-code/managed-mcp.json
+    src: managed-settings.json.j2
+    dest: /etc/claude-code/managed-settings.json
     owner: root
     group: root
     mode: '0644'
     validate: python3 -m json.tool %s
+
+- name: Ensure the wrapper for ha-mcp is present
+  ansible.builtin.template:
+    src: claude-ha-mcp.j2
+    dest: /usr/local/bin/claude-ha-mcp
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Ensure claude knows the Home Assistant MCP server
+  ansible.builtin.include_tasks:
+    file: mcp.yaml
+    apply:
+      become: true
+      become_user: "{{ claude_agent_user }}"
+  when: not (ansible_check_mode and (claude_agent_packages is changed or claude_agent_account is changed))
 
 - name: Ensure the configuration directory exists
   ansible.builtin.file:

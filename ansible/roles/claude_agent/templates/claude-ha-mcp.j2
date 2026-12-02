@@ -1,0 +1,11 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Home Assistant's MCP server for this host's Home Assistant, as Claude Code starts it (stdio, user scope). The token
+# comes from the service's environment (/etc/claude-agent/env). The settings match smart-home's .mcp.json.
+export HOMEASSISTANT_URL={{ claude_agent_homeassistant_url }}
+export HOMEASSISTANT_TOKEN="${ {{- claude_agent_ha_token_variable }}:?{{ claude_agent_ha_token_variable }} is not set}"
+export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+export HA_MCP_DISABLE_UPDATE_CHECK=1
+export FASTMCP_CHECK_FOR_UPDATES=off
+export FASTMCP_SHOW_SERVER_BANNER=false
+exec {{ claude_agent_ha_mcp_dir }}/{{ claude_agent_ha_mcp_version }}/bin/ha-mcp "$@"

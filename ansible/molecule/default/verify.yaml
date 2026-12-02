@@ -1944,25 +1944,71 @@
       changed_when: false
       when: has_claude
 
-    - name: Read the managed MCP config
-      ansible.builtin.slurp:
-        src: /etc/claude-code/managed-mcp.json
+    - name: Stat the managed MCP config
+      ansible.builtin.stat:
+        path: /etc/claude-code/managed-mcp.json
       register: claude_managed_mcp
       when: has_claude
 
-    # The only server, the host's own Home Assistant; the token from the service's environment
-    - name: Check the managed MCP config starts ha-mcp for the host's Home Assistant
+    # It would take every other MCP server from the sessions, the tools they report back with included
+    - name: Check there is no managed MCP config
+      ansible.builtin.assert:
+        that: not claude_managed_mcp.stat.exists
+        fail_msg: /etc/claude-code/managed-mcp.json exists
+      when: has_claude
+
+    - name: Read Claude Code's managed settings and claude's state
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: [/etc/claude-code/managed-settings.json, /home/claude/.claude.json]
+      register: claude_mcp_files
+      when: has_claude
+
+    - name: Check smart-home's Docker servers are denied and Home Assistant's is claude's own
       ansible.builtin.assert:
         that:
-          - servers.keys() | list == ['ha-raspi-trixie']
-          - server.command == '/opt/ha-mcp/' ~ ha_mcp_version ~ '/bin/ha-mcp'
-          - server.env.HOMEASSISTANT_URL == 'https://homeassistant.raspi-trixie'
-          - server.env.HOMEASSISTANT_TOKEN == '${HA_RASPI_TRIXIE_TOKEN}'
-          - server.env.SSL_CERT_FILE == '/etc/ssl/certs/ca-certificates.crt'
-        fail_msg: "{{ servers | to_json }}"
+          - (managed.deniedMcpServers | map(attribute='serverName') | sort) == ['ha-raspi', 'ha-testbench']
+          - state.mcpServers.homeassistant.command == '/usr/local/bin/claude-ha-mcp'
+        fail_msg: "{{ managed | to_json }} {{ state.mcpServers | default({}) | to_json }}"
       vars:
-        servers: "{{ (claude_managed_mcp.content | b64decode | from_json).mcpServers }}"
-        server: "{{ servers['ha-raspi-trixie'] }}"
+        managed: "{{ claude_mcp_files.results[0].content | b64decode | from_json }}"
+        state: "{{ claude_mcp_files.results[1].content | b64decode | from_json }}"
+      when: has_claude
+
+    - name: Stat the ha-mcp wrapper
+      ansible.builtin.stat:
+        path: /usr/local/bin/claude-ha-mcp
+      register: claude_ha_wrapper_stat
+      when: has_claude
+
+    - name: Check only root can change the ha-mcp wrapper
+      ansible.builtin.assert:
+        that:
+          - claude_ha_wrapper_stat.stat.pw_name == 'root'
+          - claude_ha_wrapper_stat.stat.mode == '0755'
+        fail_msg: "{{ claude_ha_wrapper_stat.stat | to_json }}"
+      when: has_claude
+
+    - name: Read the ha-mcp wrapper
+      ansible.builtin.slurp:
+        src: /usr/local/bin/claude-ha-mcp
+      register: claude_ha_wrapper
+      when: has_claude
+
+    - name: Check the wrapper starts the pinned ha-mcp for the host's Home Assistant with the service's token
+      ansible.builtin.assert:
+        that:
+          - >-
+            'export HOMEASSISTANT_URL=https://homeassistant.raspi-trixie' in lines
+          - >-
+            'export HOMEASSISTANT_TOKEN="${HA_RASPI_TRIXIE_TOKEN:?HA_RASPI_TRIXIE_TOKEN is not set}"' in lines
+          - >-
+            'export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt' in lines
+          - >-
+            ('exec /opt/ha-mcp/' ~ ha_mcp_version ~ '/bin/ha-mcp "$@"') in lines
+        fail_msg: "{{ lines | to_json }}"
+      vars:
+        lines: "{{ (claude_ha_wrapper.content | b64decode).splitlines() }}"
       when: has_claude
 
     - name: Read the service's settings

@@ -71,16 +71,33 @@ SMART_HOME_MCP = REPO_DIR.parent / "smart-home" / ".mcp.json"
 
 @pytest.mark.skipif(not SMART_HOME_MCP.exists(), reason="needs smart-home checked out next to this repo")
 def test_ha_mcp_matches_smart_homes_mcp_config():
-    # Two copies of the same settings: smart-home's .mcp.json (Docker, dev machine) and the managed config on testbench
+    # Two copies of the same settings: smart-home's .mcp.json (Docker, dev machine) and the wrapper on testbench
     server = json.loads(SMART_HOME_MCP.read_text())["mcpServers"]["ha-testbench"]
     image = server["args"][-1]
     assert image.rsplit(":", 1)[1] == str(yaml.safe_load(DEFAULTS.read_text())["claude_agent_ha_mcp_version"])
     args = server["args"]
     dev_env = dict(args[i + 1].split("=", 1) for i, arg in enumerate(args)
                    if arg == "-e" and "=" in args[i + 1] and args[i + 1].startswith(("HA_MCP_", "FASTMCP_")))
-    template = (ROLE_DIR / "templates" / "managed-mcp.json.j2").read_text()
-    testbench_env = dict(re.findall(r'"((?:HA_MCP|FASTMCP)_\w+)": "([^"]*)"', template))
+    template = (ROLE_DIR / "templates" / "claude-ha-mcp.j2").read_text()
+    testbench_env = dict(re.findall(r"^export ((?:HA_MCP|FASTMCP)_\w+)=(\S+)$", template, re.MULTILINE))
     assert dev_env and testbench_env == dev_env
+
+
+def test_the_session_keeps_its_own_mcp_servers():
+    # A managed-mcp.json takes exclusive control of MCP servers: a Remote Control session would lose the tools it
+    # reports back with. The role removes it and only denies the Docker servers of smart-home's .mcp.json by name.
+    tasks = (ROLE_DIR / "tasks" / "main.yaml").read_text()
+    assert not (ROLE_DIR / "templates" / "managed-mcp.json.j2").exists()
+    assert re.search(r"path: /etc/claude-code/managed-mcp.json\n\s+state: absent", tasks)
+    defaults = yaml.safe_load(DEFAULTS.read_text())
+    assert sorted(defaults["claude_agent_denied_mcp_servers"]) == ["ha-raspi", "ha-testbench"]
+
+
+@pytest.mark.skipif(not SMART_HOME_MCP.exists(), reason="needs smart-home checked out next to this repo")
+def test_every_docker_server_of_smart_home_is_denied():
+    servers = json.loads(SMART_HOME_MCP.read_text())["mcpServers"]
+    defaults = yaml.safe_load(DEFAULTS.read_text())
+    assert sorted(servers) == sorted(defaults["claude_agent_denied_mcp_servers"])
 
 
 def bootstrap_role(name):

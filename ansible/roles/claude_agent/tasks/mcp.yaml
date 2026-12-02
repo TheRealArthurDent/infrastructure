@@ -1,0 +1,23 @@
+---
+# claude's user-scope MCP servers live in ~/.claude.json, which Claude Code writes itself: the role only adds the
+# Home Assistant server when it's missing.
+
+- name: Check for claude's Claude Code state
+  ansible.builtin.stat:
+    path: "{{ claude_agent_home }}/.claude.json"
+  register: claude_agent_state_file
+
+- name: Read claude's MCP servers
+  ansible.builtin.slurp:
+    src: "{{ claude_agent_home }}/.claude.json"
+  register: claude_agent_state
+  when: claude_agent_state_file.stat.exists
+
+- name: Ensure the Home Assistant MCP server is configured
+  ansible.builtin.command:
+    cmd: /usr/local/bin/claude mcp add --scope user homeassistant -- /usr/local/bin/claude-ha-mcp
+    chdir: "{{ claude_agent_home }}"
+  when: >-
+    not claude_agent_state_file.stat.exists
+    or 'homeassistant' not in ((claude_agent_state.content | b64decode | from_json).mcpServers | default({}))
+  changed_when: true
