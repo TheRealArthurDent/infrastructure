@@ -203,7 +203,7 @@ def alert_rules(grafana):
 @needs_docker
 def test_the_alert_rules_watch_disk_space_and_certificates(grafana, applied):
     rules = alert_rules(grafana)
-    assert set(rules) == {"disk-space", "certificate-lifetime"}
+    assert set(rules) == {"disk-space", "certificate-lifetime", "under-voltage", "temperature"}
     for rule in rules.values():
         assert rule["folderUID"] == "infrastructure" and rule["ruleGroup"] == "Hosts", rule
         assert rule["provenance"] == "api", rule
@@ -224,6 +224,8 @@ def rule_queries():
 @needs_docker
 @pytest.mark.parametrize("expr", rule_queries())
 def test_every_alert_rule_finds_the_agents_metrics(grafana, expr):
+    if "temp_temp" in expr and not glob.glob("/sys/class/hwmon/*/temp*_input"):
+        pytest.skip("this machine has no temperature sensor for the agent to read")
     assert '"result":[{' in query_until(grafana["base"], expr, '"result":[{'), expr
 
 
@@ -234,10 +236,10 @@ def test_grafana_evaluates_the_alert_rules_without_errors(grafana, applied):
     for _ in range(60):
         status, body = api(grafana, "GET", "/api/prometheus/grafana/api/v1/rules")
         rules = [rule for group in body["data"]["groups"] for rule in group["rules"]] if status == 200 else []
-        if len(rules) == 2 and all(not rule.get("lastEvaluation", "0001").startswith("0001") for rule in rules):
+        if len(rules) == 4 and all(not rule.get("lastEvaluation", "0001").startswith("0001") for rule in rules):
             break
         time.sleep(2)
-    assert len(rules) == 2, rules
+    assert len(rules) == 4, rules
     # Whether the disk rule fires depends on the disks of the machine running the test
     for rule in rules:
         assert rule["health"] == "ok", rule
@@ -296,7 +298,7 @@ def test_what_the_repo_lacks_is_deleted(grafana, applied, host_secrets, tmp_path
     assert set(contact_points(grafana)) == {"discord"}
     assert contact_points(grafana)["discord"]["settings"]["url"].endswith(WEBHOOK_TOKEN)
     rules = alert_rules(grafana)
-    assert set(rules) == {"disk-space", "certificate-lifetime"}
+    assert set(rules) == {"disk-space", "certificate-lifetime", "under-voltage", "temperature"}
     assert rules["disk-space"]["for"] == "15m"
 
 

@@ -87,6 +87,14 @@ def test_the_agent_delivers_the_backup_metrics_under_their_own_names(stack):
     assert '"result":[]' in query_until(stack, '{__name__=~".*build_info"}', '"result":[]')
 
 
+def test_the_agent_reports_under_voltage_of_the_host(stack):
+    """The flag behind the driver's symlink (monitoring_stack.HWMON), as the maximum of each interval."""
+    result = query_until(stack, "raspberrypi_under_voltage_max", '"host":"dungeon"')
+    assert '"host":"dungeon"' in result and '"1"' in result
+    # The aggregator drops the per-second values
+    assert '"result":[]' in query_until(stack, "raspberrypi_under_voltage", '"result":[]')
+
+
 def write_through_nginx(stack, user, password, path="/write"):
     """A write as an agent sends it, through nginx (from the agent's container, which trusts the smoke root CA)."""
     token = base64.b64encode(f"{user}:{password}".encode()).decode()
