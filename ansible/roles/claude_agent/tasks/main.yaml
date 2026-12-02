@@ -17,6 +17,7 @@
     state: present
     update_cache: true
     cache_valid_time: 86400
+  register: claude_agent_packages
 
 - name: Ensure the group of the claude user exists
   ansible.builtin.group:
@@ -155,12 +156,14 @@
     {{ claude_agent_installed.files | map(attribute='path')
        | reject('equalto', claude_agent_install_dir ~ '/' ~ claude_agent_version) | list }}
 
+# Becoming claude needs acl (setfacl) and the user. In check mode on a host without them, neither is there yet.
 - name: Ensure claude's working copies and Claude config
   ansible.builtin.include_tasks:
     file: workspace.yaml
     apply:
       become: true
       become_user: "{{ claude_agent_user }}"
+  when: not (ansible_check_mode and (claude_agent_packages is changed or claude_agent_account is changed))
 
 - name: Ensure ha-mcp is installed
   ansible.builtin.pip:
