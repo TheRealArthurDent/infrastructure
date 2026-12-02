@@ -11,6 +11,7 @@ Contents:
   - [KeePass](#keepass)
 - [Daily business](#daily-business)
   - [Renewing the root CA](#renewing-the-root-ca)
+- [Claude on testbench](#claude-on-testbench)
 - [Stack components](#stack-components)
 - [Set up a host (new install or after a crash)](#set-up-a-host-new-install-or-after-a-crash)
   - [1. Flash the SSD](#1-flash-the-ssd)
@@ -34,7 +35,7 @@ Contents:
 | Playbook | What it does |
 | --- | --- |
 | `secrets.yaml` | Role `secrets`: writes the host's secret files from its KeePass database (`.env` files and Compose secrets under `/etc/docker/`, the restic key pairs, the API passwords `setup-pihole.yaml` and `setup-grafana.yaml` read, and `secrets/host_values.json` with the few host values that stay out of the repo). Besides `check-certificates.yaml` the only playbook that opens KeePass: run it from the machine with the databases on a new host and whenever an entry changes, then `bootstrap.yaml --tags stack` |
-| `bootstrap.yaml` | Roles `ssh`, `base`, `docker`, `secrets_check`, `argon_fan` (raspi only), `backup_target` (dungeon only), `stack`: SSH port and key-only login, a check that the host has at least `base_swap_min_mb` (1024) MB of swap, DNS fallback while Pi-hole is down, memory cgroup on the kernel command line, packages, sysctl, sudoers, rsnapshot cron, the `atop` recorder (`sudo atop -r /var/log/atop/atop_YYYYMMDD` replays a day, `t`/`T` step through the samples, `b` jumps to a time), Docker, fan control of the Argon ONE V2 case, a check that every secret file `secrets.yaml` writes is there (owner and mode included; otherwise it stops with a hint to run `secrets.yaml`), nginx/resticprofile config, docker networks, `docker compose up` (tag `stack` for the stack alone) |
+| `bootstrap.yaml` | Roles `ssh`, `base`, `docker`, `secrets_check`, `argon_fan` (raspi only), `backup_target` (dungeon only), `claude_agent` (testbench only), `stack`: SSH port and key-only login, a check that the host has at least `base_swap_min_mb` (1024) MB of swap, DNS fallback while Pi-hole is down, memory cgroup on the kernel command line, packages, sysctl, sudoers, rsnapshot cron, the `atop` recorder (`sudo atop -r /var/log/atop/atop_YYYYMMDD` replays a day, `t`/`T` step through the samples, `b` jumps to a time), Docker, fan control of the Argon ONE V2 case, [Claude Code with Remote Control](#claude-on-testbench), a check that every secret file `secrets.yaml` writes is there (owner and mode included; otherwise it stops with a hint to run `secrets.yaml`), nginx/resticprofile config, docker networks, `docker compose up` (tag `stack` for the stack alone) |
 | `update.yaml` | `apt dist-upgrade` with autoremove; reports when the host needs a reboot. Run on purpose, `bootstrap.yaml` doesn't upgrade packages (raspberry#237) |
 | `check-certificates.yaml` | Copies the root CA from KeePass to the host and into its system trust store, renews `/etc/docker/infrastructure/nginx/<host>.pem` when it expires within 30 days or isn't signed by that CA, restarts nginx and the containers labelled `root-ca.restart-on-change=true` when the root CA changes. Stops on an expired root CA, warns 400 days before it expires, and never issues a host certificate that outlives the root |
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
@@ -159,13 +160,16 @@ Group/title, with the fields the roles read:
 | `dungeon` | `Monitoring/Grafana admin` | password of the monitoring Grafana's user `admin` (only the host running the `monitoring` component) |
 | `raspberry`, `testbench`, `dungeon` | `Monitoring/Metrics writer <host>` | password of the host's monitoring agent for the write path (`Metrics writer raspi` in raspberry, and so on; only hosts running `monitoring_agent`) |
 | `dungeon` | `Monitoring/Metrics writer <host>` for every host in `monitoring_writers` | the same passwords, copied from the other hosts' databases: the central host writes their hashes into nginx' password file |
+| `testbench` | `GitHub/Claude agent` | password: the GitHub token of Claude on testbench (`GH_TOKEN`; only hosts with `secrets_claude_agent`) |
+| `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`) |
 
 Every host reads the same entry names from its own database, and only the entries of the parts it runs
-(`stack_components`, `secrets_smart_home_env`, `secrets_opencloud_env`, `secrets_paperless`). dungeon's database
+(`stack_components`, `secrets_smart_home_env`, `secrets_opencloud_env`, `secrets_paperless`,
+`secrets_claude_agent`). dungeon's database
 holds nothing of the smart-home stack and no restic key pair (its repository is local). The titles of the Discord,
 restic, OpenCloud and Paperless entries are host variables (`discord_docker_webhook_title`,
 `discord_monitoring_webhook_title`, `resticprofile_ssh_key_title`, `resticprofile_passphrase_title`,
-`monitoring_grafana_admin_title`, `opencloud_admin_title`, `paperless_*_title`, defaults in
+`monitoring_grafana_admin_title`, `opencloud_admin_title`, `paperless_*_title`, `claude_agent_*_title`, defaults in
 `roles/secrets/defaults/main.yaml`); no host overrides them.
 
 Passwords may hold any printable character (`$`, `{{ }}`, quotes, backslashes, `#`, blanks, umlauts): the secrets role
@@ -305,6 +309,48 @@ replace it:
 
 5. **Check** from a client: `openssl s_client -connect opencloud.dungeon:443 -servername opencloud.dungeon
    -CAfile rootCA.pem </dev/null | grep 'Verify return code'` must print `0 (ok)`.
+
+## Claude on testbench
+
+The `claude_agent` role (hosts with `claude_agent_enabled`, only testbench) runs Claude Code with Remote Control, so a
+session on testbench can be started from the Claude app:
+
+- the user `claude` (UID 1500, no password, no sudo, not in `docker`) with `~/src` as the sessions' working directory;
+- its own ssh key, accepted by the deploy user (`testuser`) from testbench itself only, so the playbooks in a session
+  run with the inventory as it is and `--limit testbench`;
+- Claude Code's native binary in the pinned version (`claude_agent_version`, updated by Renovate) from npm's platform
+  package, checked against the registry's sha512, below `/opt/claude-code/` and owned by root, self-updates off;
+- the service `claude-remote-control` (hardened systemd unit, `MemoryMax=768M`), which reads the GitHub and Home
+  Assistant tokens from `/etc/claude-agent/env` (written by `secrets.yaml` with `secrets_claude_agent`) and starts
+  once `claude` has logged in;
+- the repositories infrastructure, smart-home, private-cloud and homelab-engineering in `~/src`, cloned once from
+  `main` (the role never pulls: they are Claude's working copies), each with its `.venv` and the Ansible collections;
+- homelab-engineering's shared Claude config (guard, hosts policy, user-wide CLAUDE.md, skills), installed once with
+  `setup/install-claude-config.sh`; after a change there, pull and run the script again on testbench;
+- git as `Claude on testbench`, with GitHub credentials from `gh` (the token in `GH_TOKEN`);
+- Home Assistant's MCP server `ha-mcp` (`claude_agent_ha_mcp_version`, Renovate, the same version as smart-home's
+  `.mcp.json`) in a venv below `/opt/ha-mcp/`, for testbench's own Home Assistant. `/etc/claude-code/managed-mcp.json`
+  makes it the only MCP server Claude starts there; the repositories' `.mcp.json` servers need Docker;
+- the Docker API, read-only, through `docker_socket_proxy` on `127.0.0.1:2375` (`docker_socket_proxy_host_port`,
+  `DOCKER_HOST` in the service's environment).
+
+Setup, once the KeePass entries are in the `testbench` database:
+
+```sh
+bin/with-keepass ansible-playbook secrets.yaml --limit testbench
+ansible-playbook bootstrap.yaml --limit testbench --check --diff
+ansible-playbook bootstrap.yaml --limit testbench
+# on testbench:
+sudo -iu claude claude auth login
+sudo -iu claude bash -c 'cd ~/src && claude'   # accept the workspace trust dialog, then /exit
+sudo -iu claude bash -c 'cd ~/src && claude remote-control'   # answer "Enable Remote Control?" with y, then Ctrl+C
+sudo systemctl start claude-remote-control
+```
+
+The login is a full `claude auth login`: Remote Control doesn't take a long-lived token (`claude setup-token`). Remote
+Control also refuses to start in a workspace nobody has trusted yet, and until someone has enabled it once; only an
+interactive `claude` and `claude remote-control` ask for these. A
+change of version, settings or unit restarts the service, which ends the open sessions.
 
 ## Stack components
 

@@ -4,3 +4,7 @@
 
 # Memory limit of the container (Compose deploy.resources.limits.memory)
 docker_socket_proxy_memory_limit: 64m
+
+# A port on the host's loopback for the proxy, for clients on the host itself (testbench: Claude, claude_agent). Empty:
+# no port, only the network docker-api.
+docker_socket_proxy_host_port: ''

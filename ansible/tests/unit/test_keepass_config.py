@@ -203,6 +203,9 @@ LOOKUP_CONDITIONS = {
     "monitoring_agent_password": "'monitoring_agent' in stack_components",
     "discord_monitoring_webhook_id": "'monitoring' in stack_components",
     "discord_monitoring_webhook_token": "'monitoring' in stack_components",
+    # Claude on testbench (claude_agent role): gh's token and the token of its Home Assistant user for ha-mcp
+    "claude_agent_github_token": "secrets_claude_agent | bool",
+    "claude_agent_homeassistant_token": "secrets_claude_agent | bool",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"
@@ -239,6 +242,9 @@ def test_secrets_only_looks_up_what_the_host_needs():
         assert f"group='Paperless', title={title}" in str(facts[name]), name
     assert "group='Monitoring', title=monitoring_grafana_admin_title" in str(
         facts["monitoring_grafana_admin_password"])
+    assert "group='GitHub', title=claude_agent_github_title" in " ".join(str(facts["claude_agent_github_token"]).split())
+    assert ("group='smart-home', title=claude_agent_homeassistant_title, field=claude_agent_homeassistant_field"
+            in " ".join(str(facts["claude_agent_homeassistant_token"]).split()))
 
 
 def test_restic_key_pair_comes_from_the_hosts_entry():
@@ -291,6 +297,7 @@ def test_testbench_has_its_own_database_with_the_default_titles():
         "opencloud_admin_title",
         "paperless_secret_key_title", "paperless_db_title", "paperless_admin_title",
         "monitoring_grafana_admin_title", "monitoring_writer_title",
+        "claude_agent_github_title", "claude_agent_homeassistant_title",
     }
     assert testbench["keepass_database"] == "testbench"
     assert titles.isdisjoint(testbench)
@@ -298,7 +305,8 @@ def test_testbench_has_its_own_database_with_the_default_titles():
 
 def test_secrets_writes_the_files_with_the_secrets_role():
     play = next(play for play in plays("secrets.yaml") if play["name"] == "Write the secrets from KeePass")
-    assert play["roles"] == ["secrets"]
+    # The stack only for its defaults (test_secrets_playbook.py): none of its tasks may run here
+    assert play["roles"] == [{"role": "stack", "tags": "never"}, "secrets"]
 
 
 @pytest.mark.parametrize("playbook", ["bootstrap.yaml", "setup-pihole.yaml", "setup-grafana.yaml", "update.yaml"])
