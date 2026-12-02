@@ -18,8 +18,8 @@ Everything is deployed with Ansible (`ansible/`); the former bash scripts (`depl
 
 The repo was created on 2026-11-08 from the private `TheRealArthurDent/raspberry` with a cleaned history
 (no private e-mail addresses, no `.env` files). Issues and PRs from before that live there; references in old
-commits and in the code point there (`raspberry#238`). Still open, moved here: #5 (refactor), #1–#4 (nginx and
-landing page ideas). Check the open issues before changing an affected area, and reference them in commits.
+commits and in the code point there (`raspberry#238`). Check the open issues before changing an affected area, and
+reference them in commits.
 Never push from a clone of raspberry: it would bring back the old history. `dungeon` (Pi 5, private cloud and backup
 target) is in the inventory since #15; the fork `private-cloud-infrastructure` it was deployed from is obsolete.
 Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for raspi.
@@ -58,10 +58,10 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 Always pass `--limit <host>`. Before a real run, do `--check --diff` first.
 
 A `PreToolUse` hook (`.claude/hooks/guard.py`, tests in `ansible/tests/unit/test_guard_hook.py`) blocks the risky
-actions for Claude: anything against raspi (dungeon is production too, but the hook only learns it once the user
-applies the pending patch from #15), playbooks without `--limit` or with `all`, pushes to `main`, force pushes,
-PR merges, storing or forgetting the KeePass master password, printing `KEEPASS_PASSWORD`, `git add -f`, and edits to
-the hook and settings themselves. Don't work around a block; give the user the command or the proposed change instead.
+actions for Claude: anything against raspi or dungeon, playbooks without `--limit` or with `all`, pushes to `main`,
+force pushes, PR merges, storing or forgetting the KeePass master password, printing `KEEPASS_PASSWORD`,
+`git add -f`, and edits to the hook and settings themselves. Don't work around a block; give the user the command or
+the proposed change instead.
 
 ## Secrets
 
@@ -100,7 +100,7 @@ none of them); a skipped job counts as passed for required checks, a workflow sk
 merge, so never filter by `on.paths` (`test_rulesets.py` checks this). `pytest -n auto` runs the tests in parallel.
 `zizmor.yaml` lints the workflows with zizmor, in the version of its pre-commit hook.
 
-When writing or changing Ansible roles, follow the `ansible-role` skill in `.claude/skills/`.
+When writing or changing Ansible roles, follow the shared `ansible-role` skill (installed from homelab-engineering).
 
 ## Conventions
 

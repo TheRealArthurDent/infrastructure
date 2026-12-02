@@ -1,6 +1,6 @@
 ---
 name: working-with-ansible
-description: Use when a task in this repo involves running, dry-running, testing, verifying or rolling out Ansible playbooks (bootstrap.yaml, check-certificates.yaml, setup-pihole.yaml, update.yaml) or the Docker stack (`stack` role and its components), on raspi, dungeon or testbench, or when deciding what can be checked from a cloud container and what the user has to run on their own machine. Writing role code itself is covered by ansible-role.
+description: Use when a task in this repo involves running, dry-running, testing, verifying or rolling out any Ansible playbook in ansible/ or the Docker stack (`stack` role and its components), on raspi, dungeon or testbench, or when deciding what can be checked from a cloud container and what the user has to run on their own machine. Writing role code itself is covered by ansible-role.
 ---
 
 # Working with Ansible in this repo
@@ -21,7 +21,7 @@ First find out where you run: a cloud container (claude.ai/code) or a local sess
 |---|---|---|---|
 | pytest (`ansible/tests/unit`, incl. `--limit` guard) | yes | yes | yes |
 | `ansible-playbook --syntax-check`, `ansible-lint` | yes | yes | yes (lint `--strict`, raspberry#240) |
-| Molecule converge/idempotence/verify | **no**: test containers have no network, Galaxy is blocked | yes, if Docker runs | yes, on every PR and on pushes to `main` touching `ansible/**` |
+| Molecule converge/idempotence/verify | **no**: test containers have no network, Galaxy is blocked | yes, if Docker runs | yes, on every PR that touches `ansible/`, weekly on `main` and on demand |
 | Anything against testbench | **no**: the 192.168.1.x LAN is only reachable from the home network, SSH key and KeePass DB are on the user's machine | **only after asking**, every time, `--check --diff` first | no |
 | Anything against raspi or dungeon | no | **no**: hand the user the commands (dungeon is production: private cloud and the backup SSD holding every host's backups) | no |
 
@@ -49,9 +49,8 @@ ansible-playbook <play>.yaml --limit testbench             # must end with chang
 ```
 
 Every playbook is `hosts: all` with an assert that fails without `--limit`. Keep that guard on new playbooks.
-The `PreToolUse` hook in `.claude/hooks/guard.py` blocks you from raspi, `--limit all` and `main` (dungeon follows
-once the user applies the pending hook patch, #15; treat it as blocked already); when it blocks
-something, hand the user the command instead of looking for another way to run it.
+The `PreToolUse` hook in `.claude/hooks/guard.py` blocks you from raspi, dungeon, `--limit all` and `main`; when it
+blocks something, hand the user the command instead of looking for another way to run it.
 
 ## Things that look wrong but aren't (and traps)
 
@@ -59,8 +58,8 @@ something, hand the user the command instead of looking for another way to run i
   run is the dry run; read its "to delete / to add" debug lines before running on raspi.
 - **The Pi-hole sync deletes** every record or list not in `configs/pihole.yaml`. Ask whether raspi has
   hand-made entries before a first sync.
-- **Components differ per host** (`stack_components` in `host_vars`): dungeon has no `pihole`, so its vhosts, SANs
-  and Pi-hole instances are only `portainer` and `outbound`. Check the host's `host_vars` before assuming a component.
+- **Components differ per host** (`stack_components` in `host_vars`): dungeon has no `pihole` but runs `monitoring`,
+  and its vhosts are its own list (`reverse_proxy_vhosts`). Check the host's `host_vars` before assuming a component.
 - **KeePass is per database**: each host reads its own (`keepass_database`: `raspberry`, or `dungeon` for dungeon), the
   root CA comes from its own database `keepass_ca_database` (`ca`), which only `check-certificates.yaml` opens;
   `setup-pihole.yaml` and `setup-grafana.yaml` read the public certificate from `local_root_ca_cert` (local.yaml).
