@@ -179,9 +179,10 @@ wherever the image can read a file (files in `/etc/docker/<stack>/secrets/`, rea
 healthmonitor (a shell in its entrypoint loads the notification URL), and the files for the app stacks (smart-home's
 deCONZ VNC password, Mosquitto passwords and Home Assistant's `secrets.yaml`, OpenCloud's admin password, Paperless).
 Compose neither interpolates nor quotes them. Only smart-home's and OpenCloud's `.env` files are left. The secrets
-role refuses, before writing anything, line breaks and other control characters in any entry, `'` and `\` in the InfluxDB passwords
-(`smart-home/Influx DB`; the influxdb image's init script can't create the user then), `\` in the deCONZ VNC password
-(deCONZ' start script changes it) and, in the Grafana admin password, `${...}`, `$__name{...}` and blanks at either
+role refuses, before writing anything, line breaks and other control characters in any entry, `'` and `\` in the
+InfluxDB passwords (`smart-home/Influx DB`; the influxdb image's init script can't create the user then), `\` in the
+deCONZ VNC password (deCONZ' start script changes it) and, in the Grafana admin password, `${...}`, `$__name{...}` and
+blanks at either
 end (Grafana trims and expands them when it reads the password).
 
 #### Put the restic key pairs into KeePass
