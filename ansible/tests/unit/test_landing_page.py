@@ -54,7 +54,7 @@ def server_block(conf, server_name):
 def test_homepage_runs_unprivileged_in_the_network_siz(raspi):
     compose = yaml.safe_load(raspi["docker-compose.yaml"])
     homepage = compose["services"]["homepage"]
-    assert homepage["image"].startswith("ghcr.io/gethomepage/homepage:v")
+    assert homepage["image"].startswith("gethomepage/homepage:v")
     assert homepage["networks"] == ["siz"]
     assert "ports" not in homepage
     assert homepage["user"] == "1000:1000"
