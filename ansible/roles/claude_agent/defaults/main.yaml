@@ -36,13 +36,17 @@ claude_agent_config_repo: homelab-engineering
 claude_agent_git_name: Claude on {{ inventory_hostname }}
 claude_agent_git_email: "{{ claude_agent_user }}@{{ inventory_hostname }}.invalid"
 
-# Home Assistant's MCP server for the host's own Home Assistant, in a venv owned by root. Claude Code's managed MCP
-# config (/etc/claude-code/managed-mcp.json) lists it as the only server. smart-home's .mcp.json runs the same version
-# as a container on the dev machine; test_claude_agent.py keeps them in line.
+# Home Assistant's MCP server for the host's own Home Assistant, in a venv owned by root, started through the wrapper
+# /usr/local/bin/claude-ha-mcp as claude's user-scope server homeassistant. smart-home's .mcp.json runs the same
+# version as a container on the dev machine; test_claude_agent.py keeps them in line.
 # renovate: datasource=pypi depName=ha-mcp
 claude_agent_ha_mcp_version: 9.2.0
 claude_agent_ha_mcp_dir: /opt/ha-mcp
 claude_agent_homeassistant_url: https://homeassistant.{{ inventory_hostname }}
+claude_agent_ha_token_variable: "HA_{{ inventory_hostname | upper | regex_replace('[^A-Z0-9]', '_') }}_TOKEN"
+# The servers of smart-home's .mcp.json run Docker, which claude can't: Claude Code's managed settings deny them by
+# name. (A managed-mcp.json instead would take every other MCP server from the sessions, their own tools included.)
+claude_agent_denied_mcp_servers: [ha-testbench, ha-raspi]
 # MCP servers start slower on a Pi than on the dev machine (ms)
 claude_agent_mcp_timeout: 60000
 

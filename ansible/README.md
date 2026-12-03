@@ -329,8 +329,10 @@ session on testbench can be started from the Claude app:
   `setup/install-claude-config.sh`; after a change there, pull and run the script again on testbench;
 - git as `Claude on testbench`, with GitHub credentials from `gh` (the token in `GH_TOKEN`);
 - Home Assistant's MCP server `ha-mcp` (`claude_agent_ha_mcp_version`, Renovate, the same version as smart-home's
-  `.mcp.json`) in a venv below `/opt/ha-mcp/`, for testbench's own Home Assistant. `/etc/claude-code/managed-mcp.json`
-  makes it the only MCP server Claude starts there; the repositories' `.mcp.json` servers need Docker;
+  `.mcp.json`) in a venv below `/opt/ha-mcp/`, for testbench's own Home Assistant: claude's user-scope MCP server
+  `homeassistant`, started through `/usr/local/bin/claude-ha-mcp` with the token from the service's environment.
+  The Docker servers of smart-home's `.mcp.json` are denied in `/etc/claude-code/managed-settings.json`. No
+  `managed-mcp.json`: it would take every other MCP server from the sessions, the tools they report back with included;
 - the Docker API, read-only, through `docker_socket_proxy` on `127.0.0.1:2375` (`docker_socket_proxy_host_port`,
   `DOCKER_HOST` in the service's environment).
 
