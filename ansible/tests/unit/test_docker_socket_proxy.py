@@ -49,7 +49,7 @@ def test_the_proxy_only_allows_reading_containers_and_info(compose):
     assert environment["INFO"] == "1"
     assert environment["POST"] == "0"
     # Everything else the image offers stays at its default 0; none of it may be switched on here
-    allowed = {"CONTAINERS", "INFO", "EVENTS", "PING", "VERSION", "DISABLE_IPV6"}
+    allowed = {"CONTAINERS", "INFO", "EVENTS", "PING", "VERSION", "DISABLE_IPV6", "ALLOW_LOGS"}
     assert {key for key, value in environment.items() if value == "1"} <= allowed
     assert f"{SOCKET}:{SOCKET}:ro" in proxy["volumes"]
 
@@ -73,6 +73,16 @@ def test_the_proxy_has_no_port_in_production(production_compose):
     proxy = production_compose["services"]["docker-socket-proxy"]
     assert "ports" not in proxy
     assert proxy["networks"] == ["docker-api"]
+
+
+def test_container_logs_stay_closed_in_production(production_compose):
+    assert production_compose["services"]["docker-socket-proxy"]["environment"]["ALLOW_LOGS"] == "0"
+
+
+def test_on_testbench_the_proxy_serves_container_logs(tmp_path):
+    # For Claude's checks after a rollout (claude_agent); a GET, still read-only
+    compose = yaml.safe_load(rendered_tree(tmp_path, "testbench")["docker-compose.yaml"])
+    assert compose["services"]["docker-socket-proxy"]["environment"]["ALLOW_LOGS"] == "1"
 
 
 def test_on_testbench_the_proxy_listens_on_the_loopback_only(tmp_path):

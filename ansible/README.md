@@ -338,7 +338,7 @@ session on testbench can be started from the Claude app:
   The Docker servers of smart-home's `.mcp.json` are denied in `/etc/claude-code/managed-settings.json`. No
   `managed-mcp.json`: it would take every other MCP server from the sessions, the tools they report back with included;
 - the Docker API, read-only, through `docker_socket_proxy` on `127.0.0.1:2375` (`docker_socket_proxy_host_port`,
-  `DOCKER_HOST` in the service's environment).
+  `DOCKER_HOST` in the service's environment), including the containers' logs (`docker_socket_proxy_allow_logs`).
 
 Setup, once the KeePass entries are in the `testbench` database:
 

@@ -1,7 +1,8 @@
 services:
   # The Docker API for the containers that only read it (healthmonitor, telegraf-agent), at
   # tcp://docker-socket-proxy:2375 in the network docker-api. HAProxy in front of the socket: GET on the container
-  # list, the containers' details and stats, and the engine info; every other path and every POST get a 403.
+  # list, the containers' details and stats, and the engine info (and the containers' logs where
+  # docker_socket_proxy_allow_logs is on); every other path and every POST get a 403.
   docker-socket-proxy:
     hostname: docker-socket-proxy
     container_name: docker-socket-proxy
@@ -11,6 +12,7 @@ services:
       CONTAINERS: '1'
       INFO: '1'
       POST: '0'
+      ALLOW_LOGS: "{{ '1' if docker_socket_proxy_allow_logs | bool else '0' }}"
       # The network docker-api has no IPv6; without it HAProxy would also try to listen on [::]
       DISABLE_IPV6: '1'
     volumes:
