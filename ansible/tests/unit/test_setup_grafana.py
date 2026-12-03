@@ -194,6 +194,11 @@ def test_alerts_go_to_the_monitorings_discord_webhook(grafana, applied):
     assert "host" in policy["group_by"]
 
 
+# Each rule of configs/grafana.yaml and its group
+RULE_GROUPS = {"disk-space": "Hosts", "certificate-lifetime": "Hosts", "under-voltage": "Hosts", "temperature": "Hosts",
+               "offsite-storage": "Backups"}
+
+
 def alert_rules(grafana):
     status, rules = api(grafana, "GET", "/api/v1/provisioning/alert-rules")
     assert status == 200, rules
@@ -203,14 +208,16 @@ def alert_rules(grafana):
 @needs_docker
 def test_the_alert_rules_watch_disk_space_and_certificates(grafana, applied):
     rules = alert_rules(grafana)
-    assert set(rules) == {"disk-space", "certificate-lifetime", "under-voltage", "temperature"}
-    for rule in rules.values():
-        assert rule["folderUID"] == "infrastructure" and rule["ruleGroup"] == "Hosts", rule
+    assert set(rules) == RULE_GROUPS.keys()
+    for uid, rule in rules.items():
+        assert rule["folderUID"] == "infrastructure" and rule["ruleGroup"] == RULE_GROUPS[uid], rule
         assert rule["provenance"] == "api", rule
     # Grafana's template syntax reaches Grafana, not Jinja
     assert rules["disk-space"]["annotations"]["summary"].startswith("{{ $labels.host }}")
     status, group = api(grafana, "GET", "/api/v1/provisioning/folder/infrastructure/rule-groups/Hosts")
     assert status == 200 and group["interval"] == 60, group
+    status, group = api(grafana, "GET", "/api/v1/provisioning/folder/infrastructure/rule-groups/Backups")
+    assert status == 200 and group["interval"] == 300, group
 
 
 def rule_queries():
@@ -236,15 +243,18 @@ def test_grafana_evaluates_the_alert_rules_without_errors(grafana, applied):
     for _ in range(60):
         status, body = api(grafana, "GET", "/api/prometheus/grafana/api/v1/rules")
         rules = [rule for group in body["data"]["groups"] for rule in group["rules"]] if status == 200 else []
-        if len(rules) == 4 and all(not rule.get("lastEvaluation", "0001").startswith("0001") for rule in rules):
+        evaluated = all(not rule.get("lastEvaluation", "0001").startswith("0001") for rule in rules)
+        if len(rules) == len(RULE_GROUPS) and evaluated:
             break
         time.sleep(2)
-    assert len(rules) == 4, rules
+    assert len(rules) == len(RULE_GROUPS), rules
     # Whether the disk rule fires depends on the disks of the machine running the test
     for rule in rules:
         assert rule["health"] == "ok", rule
     certificate = next(rule for rule in rules if rule["name"] == "Certificate expires soon")
     assert certificate["state"] == "inactive", certificate
+    offsite = next(rule for rule in rules if rule["name"] == "Offsite storage almost full")
+    assert offsite["state"] == "inactive", offsite
 
 
 @needs_docker
@@ -298,7 +308,7 @@ def test_what_the_repo_lacks_is_deleted(grafana, applied, host_secrets, tmp_path
     assert set(contact_points(grafana)) == {"discord"}
     assert contact_points(grafana)["discord"]["settings"]["url"].endswith(WEBHOOK_TOKEN)
     rules = alert_rules(grafana)
-    assert set(rules) == {"disk-space", "certificate-lifetime", "under-voltage", "temperature"}
+    assert set(rules) == RULE_GROUPS.keys()
     assert rules["disk-space"]["for"] == "15m"
 
 
