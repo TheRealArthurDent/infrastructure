@@ -20,6 +20,8 @@ OLD_ENV_FILES = [
     "/etc/docker/infrastructure/.env",
     "/etc/docker/infrastructure/.outbound.env",
     "/etc/docker/infrastructure/.healthmonitor.env",
+    # OpenCloud reads its admin password as a Compose secret (private-cloud#49)
+    "/etc/docker/opencloud/.env",
 ]
 
 
@@ -155,7 +157,7 @@ APP_FILES = {
     "/etc/docker/smart-home/secrets/mosquitto_homeassistant_password":
         ("{{ mosquitto_homeassistant_password }}", "root", "0600", "secrets_smart_home_env | bool"),
     "/etc/docker/opencloud/secrets/admin_password":
-        ("{{ opencloud_admin_password }}", "{{ secrets_opencloud_uid }}", "0400", "secrets_opencloud_env | bool"),
+        ("{{ opencloud_admin_password }}", "{{ secrets_opencloud_uid }}", "0400", "secrets_opencloud | bool"),
 }
 
 

@@ -7,9 +7,9 @@ resticprofile_restore_drill_enabled: false
 # they belong to, and its throwaway repository has a passphrase of its own. The root CA still comes from raspberry.
 keepass_database: testbench
 
-# private-cloud's OpenCloud and Paperless, for their integration runs: their .env files, and the default vhosts and
+# private-cloud's OpenCloud and Paperless, for their integration runs: their secret files, and the default vhosts and
 # SANs plus opencloud and paperless (not in the roles' defaults, raspi doesn't run them)
-secrets_opencloud_env: true
+secrets_opencloud: true
 secrets_paperless: true
 reverse_proxy_vhosts: [iobroker, ui, node-red, homeassistant, deconz, deconz-ui, grafana, portainer,
                        pihole, outbound, opencloud, paperless]

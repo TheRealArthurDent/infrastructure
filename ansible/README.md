@@ -144,7 +144,7 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench` | `smart-home/Grafana`, `smart-home/mosquitto` | passwords |
 | `raspberry`, `testbench` | `smart-home/mosquitto homeassistant` | password of Home Assistant's Mosquitto user `homeassistant` |
 | `raspberry`, `testbench` | `smart-home/deconz - Phoscon-GW/Deconz VNC` | password of deCONZ' VNC |
-| `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (smart-home's `HOMEASSISTANT_DISCORD_WEBHOOK_URL`) |
+| `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (`discord_webhook_url` in its `secrets.yaml`) |
 | `raspberry`, `testbench` | `GitHub/NodeRed` | fields `username` and `email` |
 | `ca` | `Domain/rootCA` | the root CA (`keepass_ca_database`): password, attachments `rootCA.pem` and `rootCA.key` |
 | `testbench`, `dungeon` | `OpenCloud/admin` | password: the initial password of OpenCloud's user `admin` (private-cloud) |
@@ -164,7 +164,7 @@ Group/title, with the fields the roles read:
 | `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`) |
 
 Every host reads the same entry names from its own database, and only the entries of the parts it runs
-(`stack_components`, `secrets_smart_home_env`, `secrets_opencloud_env`, `secrets_paperless`,
+(`stack_components`, `secrets_smart_home_env`, `secrets_opencloud`, `secrets_paperless`,
 `secrets_claude_agent`). dungeon's database
 holds nothing of the smart-home stack and no restic key pair (its repository is local). The titles of the Discord,
 restic, OpenCloud and Paperless entries are host variables (`discord_docker_webhook_title`,
@@ -178,7 +178,8 @@ wherever the image can read a file (files in `/etc/docker/<stack>/secrets/`, rea
 `/run/secrets/<name>`): the restic passphrase, Grafana's admin password, both Pi-holes (`WEBPASSWORD_FILE`),
 healthmonitor (a shell in its entrypoint loads the notification URL), and the files for the app stacks (smart-home's
 deCONZ VNC password, Mosquitto passwords and Home Assistant's `secrets.yaml`, OpenCloud's admin password, Paperless).
-Compose neither interpolates nor quotes them. Only smart-home's and OpenCloud's `.env` files are left. The secrets
+Compose neither interpolates nor quotes them. Only smart-home's `.env` is left, for what leaves with ioBroker
+(smart-home#2). The secrets
 role refuses, before writing anything, line breaks and other control characters in any entry, `'` and `\` in the
 InfluxDB passwords (`smart-home/Influx DB`; the influxdb image's init script can't create the user then), `\` in the
 deCONZ VNC password (deCONZ' start script changes it) and, in the Grafana admin password, `${...}`, `$__name{...}` and
@@ -567,7 +568,7 @@ dry run first:
 | --- | --- | --- |
 | raspi | smart-home | `raspi` |
 | dungeon | private-cloud (OpenCloud, Paperless; TheRealArthurDent/private-cloud#15) | `dungeon` |
-| testbench | smart-home **and** private-cloud (`secrets_opencloud_env`, `secrets_paperless` in its `host_vars`) | `testbench` |
+| testbench | smart-home **and** private-cloud (`secrets_opencloud`, `secrets_paperless` in its `host_vars`) | `testbench` |
 
 ```sh
 ansible-playbook deploy.yaml --limit <target> --check --diff

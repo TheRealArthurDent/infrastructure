@@ -76,6 +76,25 @@
         - /etc/docker/infrastructure/.outbound.env
         - /etc/docker/infrastructure/.healthmonitor.env
 
+    # Simulates a host running OpenCloud set up while it read its admin password from an .env file
+    - name: Ensure the OpenCloud directory exists like on a host set up before
+      ansible.builtin.file:
+        path: /etc/docker/opencloud
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      when: secrets_opencloud | default(false) | bool
+
+    - name: Plant the former OpenCloud .env file
+      ansible.builtin.copy:
+        content: "OLD=value\n"
+        dest: /etc/docker/opencloud/.env
+        owner: root
+        group: root
+        mode: '0600'
+      when: secrets_opencloud | default(false) | bool
+
     # Simulates a host that still trusts an old root CA in the system store, under the file name the role used before,
     # so verify can check the role replaces it with the current one.
     - name: Plant an old root CA in the system trust store
