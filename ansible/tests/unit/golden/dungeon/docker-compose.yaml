@@ -110,7 +110,7 @@ services:
       HOMEPAGE_ALLOWED_HOSTS: dungeon
       LOG_TARGETS: stdout
     hostname: homepage
-    image: ghcr.io/gethomepage/homepage:v2.8.0
+    image: gethomepage/homepage:v2.8.0
     networks:
     - siz
     read_only: true
