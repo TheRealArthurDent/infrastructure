@@ -21,6 +21,18 @@ SECRETS_ROLE = ANSIBLE_DIR / "roles" / "secrets"
 PASSWORD = "master {{ 7 * 6 }} $HOME ' \" \\ #"
 ENV_DIRS = ("/etc/docker/infrastructure/", "/etc/docker/smart-home/", "/etc/docker/opencloud/")
 
+# Compose secret files, read by the containers (or the app roles) as they are
+SECRET_FILES = (
+    "/etc/docker/infrastructure/secrets/pihole_api_password",
+    "/etc/docker/infrastructure/secrets/outbound_api_password",
+    "/etc/docker/infrastructure/secrets/containermon_notification_url",
+    "/etc/docker/smart-home/secrets/deconz_vnc_password",
+    "/etc/docker/smart-home/secrets/mosquitto_password",
+    "/etc/docker/smart-home/secrets/mosquitto_homeassistant_password",
+    "/etc/docker/smart-home/secrets/homeassistant_secrets.yaml",
+    "/etc/docker/opencloud/secrets/admin_password",
+)
+
 pytestmark = pytest.mark.skipif(not compose_available(), reason="needs the docker compose CLI (no daemon)")
 
 
@@ -48,14 +60,17 @@ def secrets_tasks(out):
     env_tasks = tasks_where(
         role, lambda task: str(task.get("ansible.builtin.copy", {}).get("dest", "")).startswith(ENV_DIRS)
         and ".env" in task["ansible.builtin.copy"]["dest"])
-    assert len(env_tasks) == 5, [task["name"] for task in env_tasks]
-    for task in env_tasks:
+    assert len(env_tasks) == 2, [task["name"] for task in env_tasks]
+    file_tasks = tasks_where(
+        role, lambda task: str(task.get("ansible.builtin.copy", {}).get("dest", "")).startswith(SECRET_FILES))
+    assert len(file_tasks) == len(SECRET_FILES), [task["name"] for task in file_tasks]
+    for task in env_tasks + file_tasks:
         copy = task["ansible.builtin.copy"]
         copy["dest"] = str(out / copy["dest"].removeprefix("/etc/docker/").replace("/", "_"))
         copy.pop("owner", None)
         copy.pop("group", None)
         task.pop("when", None)
-    return checks + env_tasks
+    return checks + env_tasks + file_tasks
 
 
 # KeePass entries the secrets role writes into .env files; the InfluxDB and VNC ones take fewer characters.
@@ -160,12 +175,6 @@ def test_awkward_keepass_values_reach_compose_unchanged(tmp_path, offset):
     assert result.returncode == 0, result.stdout + result.stderr
 
     expected = {
-        "infrastructure_.env": {"FTLCONF_webserver_api_password": values["pihole"], "WEBPASSWORD": values["pihole"],
-                                "VIRTUAL_HOST": "pihole"},
-        "infrastructure_.outbound.env": {"FTLCONF_webserver_api_password": values["outbound"],
-                                         "WEBPASSWORD": values["outbound"], "VIRTUAL_HOST": "outbound"},
-        "infrastructure_.healthmonitor.env": {
-            "CONTAINERMON_NOTIFICATION_URL": f"discord://{values['webhook_token']}@{values['webhook_id']}"},
         "smart-home_.env": {
             "IOBROKER_STATES_REDIS_PORT": "9000",
             "IOBROKER_OBJECTS_REDIS_PORT": "9001",
@@ -188,6 +197,22 @@ def test_awkward_keepass_values_reach_compose_unchanged(tmp_path, offset):
         from_env_file, interpolated = compose_reads(out / name, keys, tmp_path)
         assert from_env_file == keys, name
         assert interpolated == keys, name
+
+    def read(name):
+        return (out / name).read_text()
+
+    # The Pi-hole image drops the trailing newline ($(<file)), setup-pihole.yaml strips it
+    assert read("infrastructure_secrets_pihole_api_password") == values["pihole"] + "\n"
+    assert read("infrastructure_secrets_outbound_api_password") == values["outbound"] + "\n"
+    assert read("infrastructure_secrets_containermon_notification_url") == (
+        f"discord://{values['webhook_token']}@{values['webhook_id']}")
+    assert read("smart-home_secrets_deconz_vnc_password") == values["vnc"]
+    assert read("smart-home_secrets_mosquitto_password") == values["mosquitto"]
+    assert read("smart-home_secrets_mosquitto_homeassistant_password") == values["mosquitto_homeassistant"]
+    assert yaml.safe_load(read("smart-home_secrets_homeassistant_secrets.yaml")) == {
+        "discord_webhook_url":
+            f"https://discord.com/api/webhooks/{values['ha_webhook_id']}/{values['ha_webhook_token']}"}
+    assert read("opencloud_secrets_admin_password") == values["opencloud"]
 
 
 def test_every_awkward_value_is_covered():
@@ -213,5 +238,5 @@ def test_values_the_consumers_cant_take_are_refused(tmp_path, entry, value):
     out.mkdir()
     result = run_playbook(tmp_path, kdbx, secrets_tasks(out))
     assert result.returncode != 0
-    assert not any(out.iterdir()), "no .env file may be written before the check"
+    assert not any(out.iterdir()), "no secret file may be written before the check"
     assert value not in result.stdout + result.stderr

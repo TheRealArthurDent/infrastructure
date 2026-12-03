@@ -173,9 +173,12 @@ restic, OpenCloud and Paperless entries are host variables (`discord_docker_webh
 `roles/secrets/defaults/main.yaml`); no host overrides them.
 
 Passwords may hold any printable character (`$`, `{{ }}`, quotes, backslashes, `#`, blanks, umlauts): the secrets role
-quotes every `.env` value for Compose (`dotenv_quote`). New components get their passwords as Compose secrets instead
-(files in `/etc/docker/infrastructure/secrets/`, read by the container from `/run/secrets/<name>`), like the restic
-passphrase and Grafana's admin password; Compose neither interpolates nor quotes them. The secrets role refuses, before
+quotes every `.env` value for Compose (`dotenv_quote`). Containers get their passwords as Compose secrets instead
+wherever the image can read a file (files in `/etc/docker/<stack>/secrets/`, read by the container from
+`/run/secrets/<name>`): the restic passphrase, Grafana's admin password, both Pi-holes (`WEBPASSWORD_FILE`),
+healthmonitor (a shell in its entrypoint loads the notification URL), and the files for the app stacks (smart-home's
+deCONZ VNC password, Mosquitto passwords and Home Assistant's `secrets.yaml`, OpenCloud's admin password, Paperless).
+Compose neither interpolates nor quotes them. Only smart-home's and OpenCloud's `.env` files are left. The secrets role refuses, before
 writing anything, line breaks and other control characters in any entry, `'` and `\` in the InfluxDB passwords
 (`smart-home/Influx DB`; the influxdb image's init script can't create the user then), `\` in the deCONZ VNC password
 (deCONZ' start script changes it) and, in the Grafana admin password, `${...}`, `$__name{...}` and blanks at either
