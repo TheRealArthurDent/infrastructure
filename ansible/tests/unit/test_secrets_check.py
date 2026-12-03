@@ -32,7 +32,6 @@ FILES = [
 ]
 # What a host running OpenCloud adds
 OPENCLOUD_FILES = [
-    ("/etc/docker/opencloud/.env", 0, 0, 0o600),
     ("/etc/docker/opencloud/secrets/admin_password", 1000, 0, 0o400),
 ]
 HOST_VALUES = {"dungeon_ssh_port": "2222"}
@@ -41,7 +40,7 @@ VARS = {
     "resticprofile_repository_is_sftp": True,
     "resticprofile_offsite_enabled": False,
     "secrets_smart_home_env": True,
-    "secrets_opencloud_env": False,
+    "secrets_opencloud": False,
     "secrets_paperless": False,
     "secrets_claude_agent": False,
 }
@@ -163,12 +162,12 @@ def test_opencloud_needs_its_files_owned_by_its_container_user(tmp_path, missing
     root = tmp_path / "root"
     write_files(root, FILES + [f for f in OPENCLOUD_FILES if f[0] != missing])
 
-    result = run_check(tmp_path, root, extra_vars={"secrets_opencloud_env": True})
+    result = run_check(tmp_path, root, extra_vars={"secrets_opencloud": True})
     assert result.returncode != 0
     assert missing in output(result)
 
     write_files(root, OPENCLOUD_FILES)
-    result = run_check(tmp_path, root, extra_vars={"secrets_opencloud_env": True})
+    result = run_check(tmp_path, root, extra_vars={"secrets_opencloud": True})
     assert result.returncode == 0, output(result)
 
 

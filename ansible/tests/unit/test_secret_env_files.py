@@ -60,7 +60,7 @@ def secrets_tasks(out):
     env_tasks = tasks_where(
         role, lambda task: str(task.get("ansible.builtin.copy", {}).get("dest", "")).startswith(ENV_DIRS)
         and ".env" in task["ansible.builtin.copy"]["dest"])
-    assert len(env_tasks) == 2, [task["name"] for task in env_tasks]
+    assert len(env_tasks) == 1, [task["name"] for task in env_tasks]
     file_tasks = tasks_where(
         role, lambda task: str(task.get("ansible.builtin.copy", {}).get("dest", "")).startswith(SECRET_FILES))
     assert len(file_tasks) == len(SECRET_FILES), [task["name"] for task in file_tasks]
@@ -149,7 +149,7 @@ def run_playbook(tmp_path, kdbx, tasks):
             "resticprofile_repository_is_sftp": False,
             "resticprofile_offsite_enabled": False,
             "secrets_smart_home_env": True,
-            "secrets_opencloud_env": True,
+            "secrets_opencloud": True,
         },
         "tasks": [read_secrets, *tasks],
     }], sort_keys=False))
@@ -183,16 +183,15 @@ def test_awkward_keepass_values_reach_compose_unchanged(tmp_path, offset):
             "INFLUXDB_WRITE_PASSWORD": values["influx_write"],
             "GRAFANA_PASSWORD": values["grafana"],
             "MOSQUITTO_PASSWD": values["mosquitto"],
-            "MOSQUITTO_HOMEASSISTANT_PASSWD": values["mosquitto_homeassistant"],
-            "DECONZ_VNC_PASSWORD": values["vnc"],
             "DECONZ_DEVICE_TYPE": "ttyACM0",
             "GITHUB_USER": values["github_user"],
             "GITHUB_EMAIL": values["github_email"],
-            "HOMEASSISTANT_DISCORD_WEBHOOK_URL":
-                f"https://discord.com/api/webhooks/{values['ha_webhook_id']}/{values['ha_webhook_token']}",
         },
-        "opencloud_.env": {"OPENCLOUD_ADMIN_PASSWORD": values["opencloud"]},
     }
+    # Only what leaves with ioBroker (smart-home#2) is left in an env file; OpenCloud has none
+    lines = (out / "smart-home_.env").read_text().splitlines()
+    assert {line.split("=", 1)[0] for line in lines if "=" in line} == set(expected["smart-home_.env"])
+    assert not (out / "opencloud_.env").exists()
     for name, keys in expected.items():
         from_env_file, interpolated = compose_reads(out / name, keys, tmp_path)
         assert from_env_file == keys, name

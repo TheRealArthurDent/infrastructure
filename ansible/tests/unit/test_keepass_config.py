@@ -195,7 +195,7 @@ LOOKUP_CONDITIONS = {
     "dungeon_ssh_port": SFTP,
     **{key: OFFSITE for key in OFFSITE_KEYS},
     **{key: "secrets_smart_home_env | bool" for key in SMART_HOME_KEYS},
-    "opencloud_admin_password": "secrets_opencloud_env | bool",
+    "opencloud_admin_password": "secrets_opencloud | bool",
     "paperless_secret_key": "secrets_paperless | bool",
     "paperless_db_password": "secrets_paperless | bool",
     "paperless_admin_password": "secrets_paperless | bool",

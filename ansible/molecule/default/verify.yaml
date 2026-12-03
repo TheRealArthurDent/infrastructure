@@ -20,18 +20,9 @@
           INFLUXDB_WRITE_PASSWORD: "{{ influxdb_write_password }}"
           GRAFANA_PASSWORD: "{{ grafana_password }}"
           MOSQUITTO_PASSWD: "{{ mosquitto_password }}"
-          MOSQUITTO_HOMEASSISTANT_PASSWD: "{{ mosquitto_homeassistant_password }}"
-          DECONZ_VNC_PASSWORD: "{{ deconz_vnc_password }}"
           DECONZ_DEVICE_TYPE: ttyACM0
           GITHUB_USER: test-user
           GITHUB_EMAIL: test@example.com
-          HOMEASSISTANT_DISCORD_WEBHOOK_URL: >-
-            https://discord.com/api/webhooks/{{ homeassistant_discord_webhook_id }}/{{
-            homeassistant_discord_webhook_token }}
-      - file: /etc/docker/opencloud/.env
-        hosts: dungeon
-        keys:
-          OPENCLOUD_ADMIN_PASSWORD: "{{ opencloud_admin_password }}"
     # pihole: raspi-trixie only, dungeon: dungeon-trixie only
     env_expectations: >-
       {{ env_expectations_all | rejectattr('hosts', 'defined')
@@ -244,8 +235,7 @@
                '/etc/docker/smart-home/secrets/deconz_vnc_password',
                '/etc/docker/smart-home/secrets/mosquitto_password',
                '/etc/docker/smart-home/secrets/mosquitto_homeassistant_password',
-               '/etc/docker/smart-home/secrets/homeassistant_secrets.yaml'])
-           + (['/etc/docker/opencloud/.env'] if is_dungeon else []) }}
+               '/etc/docker/smart-home/secrets/homeassistant_secrets.yaml']) }}
 
     - name: Check secret files exist, are owned by root and are not world-readable
       ansible.builtin.assert:
@@ -335,7 +325,7 @@
     - name: Check a host without OpenCloud gets no OpenCloud .env
       ansible.builtin.assert:
         that: not opencloud_dir.stat.exists
-        fail_msg: /etc/docker/opencloud exists on a host with secrets_opencloud_env false
+        fail_msg: /etc/docker/opencloud exists on a host with secrets_opencloud false
       when: not is_dungeon
 
     - name: Check dungeon has no pihole .env, no backup host key pair and no smart-home .env
@@ -348,8 +338,7 @@
       when: is_dungeon
 
     # Compose must read every awkward dummy secret (vars/secrets.yaml) back unchanged, from env_file: as well as from
-    # the project's .env through ${KEY}. private-cloud's opencloud role reads OPENCLOUD_ADMIN_PASSWORD
-    # (its .env.example).
+    # the project's .env through ${KEY}.
     - name: Ensure a Compose probe directory per .env file
       ansible.builtin.file:
         path: "/tmp/env-probe/{{ env_index }}"
@@ -1598,7 +1587,7 @@
           mode {{ opencloud_admin_secret.stat.mode }}
       when: is_dungeon
 
-    - name: Stat the former .env files of the infrastructure stack
+    - name: Stat the former .env files of the infrastructure stack and OpenCloud
       ansible.builtin.stat:
         path: "{{ item }}"
       register: former_env_files
@@ -1606,8 +1595,9 @@
         - /etc/docker/infrastructure/.env
         - /etc/docker/infrastructure/.outbound.env
         - /etc/docker/infrastructure/.healthmonitor.env
+        - /etc/docker/opencloud/.env
 
-    - name: Check the former .env files of the infrastructure stack are gone
+    - name: Check the former .env files of the infrastructure stack and OpenCloud are gone
       ansible.builtin.assert:
         that: not item.stat.exists
         fail_msg: "{{ item.item }} still exists"
