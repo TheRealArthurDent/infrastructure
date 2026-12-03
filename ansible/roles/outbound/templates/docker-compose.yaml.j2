@@ -3,10 +3,12 @@ services:
     hostname: outbound
     container_name: outbound
     image: pihole/pihole:2026.11.0
-    env_file:
-      - /etc/docker/infrastructure/.outbound.env
+    secrets:
+      - outbound_api_password
     environment:
       TZ: 'Europe/Berlin'
+      # The image reads the admin password from /run/secrets/<name>
+      WEBPASSWORD_FILE: outbound_api_password
       FTLCONF_dns_upstreams: '172.30.2.52'  # unbound
       FTLCONF_dns_listeningMode: 'ALL'  # Answer on every network, their interface order can change (SINGLE broke DNS)
       FTLCONF_dns_dnssec: 'true'
@@ -33,3 +35,7 @@ services:
 volumes:
   outbound_pihole:
     name: outbound_pihole
+secrets:
+  # Written by the secrets role (secrets.yaml); setup-pihole.yaml reads it on the host too
+  outbound_api_password:
+    file: /etc/docker/infrastructure/secrets/outbound_api_password

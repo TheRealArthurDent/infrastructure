@@ -4,8 +4,18 @@ services:
     hostname: healthmonitor
     container_name: healthmonitor
     image: ghcr.io/rafhaanshah/container-mon:v1.1.1
-    env_file:
-      - /etc/docker/infrastructure/.healthmonitor.env
+    # container-mon reads its settings from the environment only: the shell loads the notification URL from the
+    # secret into the environment of container-mon alone. set -e stops the start when the secret is missing.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        set -e;
+        CONTAINERMON_NOTIFICATION_URL="$$(cat /run/secrets/containermon_notification_url)";
+        export CONTAINERMON_NOTIFICATION_URL;
+        exec /app/container-mon
+    secrets:
+      - containermon_notification_url
     environment:
       - CONTAINERMON_CHECK_STOPPED=false
       # container-mon does not negotiate the API version. 1.44 is the oldest version Docker 29+ accepts
@@ -21,3 +31,7 @@ services:
       - docker-api
     dns:
       - 172.30.1.153
+secrets:
+  # Written by the secrets role (secrets.yaml)
+  containermon_notification_url:
+    file: /etc/docker/infrastructure/secrets/containermon_notification_url

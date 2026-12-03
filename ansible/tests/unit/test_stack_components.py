@@ -145,17 +145,15 @@ OFFSITE = "'resticprofile' in stack_components and resticprofile_offsite_enabled
 SSH_DIR = ["'resticprofile' in stack_components",
            "resticprofile_repository_is_sftp | bool or resticprofile_offsite_enabled | bool"]
 # The directory of the Compose secrets, for every component that has one
-SECRETS_DIR = ("['pihole', 'outbound', 'resticprofile', 'monitoring', 'monitoring_agent'] | intersect(stack_components)"
-               " | length > 0")
+SECRETS_DIR = ("['pihole', 'outbound', 'resticprofile', 'monitoring', 'monitoring_agent', 'healthmonitor']"
+               " | intersect(stack_components) | length > 0")
 HOST_VALUES = ["'resticprofile' in stack_components",
                "resticprofile_repository_is_sftp | bool or resticprofile_offsite_enabled | bool"]
 SECRET_FILES = {
-    "/etc/docker/infrastructure/.env": "pihole",
-    "/etc/docker/infrastructure/.outbound.env": "outbound",
-    "/etc/docker/infrastructure/.healthmonitor.env": "healthmonitor",
     "/etc/docker/infrastructure/secrets": SECRETS_DIR,
     "/etc/docker/infrastructure/secrets/pihole_api_password": "pihole",
     "/etc/docker/infrastructure/secrets/outbound_api_password": "outbound",
+    "/etc/docker/infrastructure/secrets/containermon_notification_url": "healthmonitor",
     "/etc/docker/infrastructure/secrets/grafana_discord_webhook_url": "monitoring",
     "/etc/docker/infrastructure/secrets/host_values.json": HOST_VALUES,
     "/etc/docker/infrastructure/secrets/grafana_admin_password": "monitoring",

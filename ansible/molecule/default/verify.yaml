@@ -10,20 +10,6 @@
     is_dungeon: "{{ backup_target_enabled | default(false) | bool }}"
     # What each .env file must hand to the containers (vars/secrets.yaml, converge.yaml)
     env_expectations_all:
-      - file: /etc/docker/infrastructure/.env
-        hosts: pihole
-        keys:
-          FTLCONF_webserver_api_password: "{{ pihole_password }}"
-          WEBPASSWORD: "{{ pihole_password }}"
-          VIRTUAL_HOST: pihole
-      - file: /etc/docker/infrastructure/.outbound.env
-        keys:
-          FTLCONF_webserver_api_password: "{{ outbound_password }}"
-          WEBPASSWORD: "{{ outbound_password }}"
-          VIRTUAL_HOST: outbound
-      - file: /etc/docker/infrastructure/.healthmonitor.env
-        keys:
-          CONTAINERMON_NOTIFICATION_URL: "{{ containermonitor_notification_url }}"
       - file: /etc/docker/smart-home/.env
         hosts: pihole
         keys:
@@ -248,13 +234,17 @@
         path: "{{ item }}"
       register: secret_files
       loop: >-
-        {{ ['/etc/docker/infrastructure/.outbound.env',
-            '/etc/docker/infrastructure/.healthmonitor.env',
+        {{ ['/etc/docker/infrastructure/secrets/outbound_api_password',
+            '/etc/docker/infrastructure/secrets/containermon_notification_url',
             '/etc/docker/infrastructure/secrets/restic_passphrase']
            + ([] if is_dungeon else
-              ['/etc/docker/infrastructure/.env',
+              ['/etc/docker/infrastructure/secrets/pihole_api_password',
                '/etc/docker/infrastructure/resticprofile/.ssh/id_ed25519',
-               '/etc/docker/smart-home/.env'])
+               '/etc/docker/smart-home/.env',
+               '/etc/docker/smart-home/secrets/deconz_vnc_password',
+               '/etc/docker/smart-home/secrets/mosquitto_password',
+               '/etc/docker/smart-home/secrets/mosquitto_homeassistant_password',
+               '/etc/docker/smart-home/secrets/homeassistant_secrets.yaml'])
            + (['/etc/docker/opencloud/.env'] if is_dungeon else []) }}
 
     - name: Check secret files exist, are owned by root and are not world-readable
@@ -1544,6 +1534,86 @@
 # private-cloud's Paperless reads its secrets as Compose secret files (homelab-security#1). Compose bind-mounts them as
 # they are, so each belongs to the container user reading it (Paperless 1000, Postgres 70) and holds the KeePass
 # value unchanged, without a newline.
+- name: Verify the Compose secrets of healthmonitor and the apps
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars/secrets.yaml
+  vars:
+    # dungeon-trixie runs OpenCloud and no smart-home stack, raspi-trixie the other way round
+    is_dungeon: "{{ backup_target_enabled | default(false) | bool }}"
+  tasks:
+    # Compose secrets: the files hold the KeePass values as they are, no quoting and no trailing newline
+    - name: Read the Compose secrets of healthmonitor and the apps
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      register: app_secret_files
+      loop: >-
+        {{ ['/etc/docker/infrastructure/secrets/containermon_notification_url']
+           + (['/etc/docker/opencloud/secrets/admin_password'] if is_dungeon else
+              ['/etc/docker/smart-home/secrets/deconz_vnc_password',
+               '/etc/docker/smart-home/secrets/mosquitto_password',
+               '/etc/docker/smart-home/secrets/mosquitto_homeassistant_password',
+               '/etc/docker/smart-home/secrets/homeassistant_secrets.yaml']) }}
+      no_log: true
+
+    - name: Check the Compose secrets hold the KeePass values unchanged
+      vars:
+        expected:
+          /etc/docker/infrastructure/secrets/containermon_notification_url: "{{ containermonitor_notification_url }}"
+          /etc/docker/opencloud/secrets/admin_password: "{{ opencloud_admin_password }}"
+          /etc/docker/smart-home/secrets/deconz_vnc_password: "{{ deconz_vnc_password }}"
+          /etc/docker/smart-home/secrets/mosquitto_password: "{{ mosquitto_password }}"
+          /etc/docker/smart-home/secrets/mosquitto_homeassistant_password: "{{ mosquitto_homeassistant_password }}"
+        content: "{{ item.content | b64decode }}"
+      ansible.builtin.assert:
+        that: >-
+          (content | from_yaml == {'discord_webhook_url': 'https://discord.com/api/webhooks/'
+                                    ~ homeassistant_discord_webhook_id ~ '/' ~ homeassistant_discord_webhook_token})
+          if item.item.endswith('.yaml') else content == expected[item.item]
+        fail_msg: "{{ item.item }} differs from the KeePass value (the value isn't shown)"
+        quiet: true
+      loop: "{{ app_secret_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      no_log: true
+
+    - name: Stat the OpenCloud admin password secret
+      ansible.builtin.stat:
+        path: /etc/docker/opencloud/secrets/admin_password
+      register: opencloud_admin_secret
+      when: is_dungeon
+
+    # Compose bind-mounts the file as it is; OpenCloud runs as 1000
+    - name: Check only OpenCloud's user can read its admin password secret
+      ansible.builtin.assert:
+        that:
+          - opencloud_admin_secret.stat.uid == 1000
+          - opencloud_admin_secret.stat.gid == 0
+          - opencloud_admin_secret.stat.mode == '0400'
+        fail_msg: >-
+          admin_password: uid {{ opencloud_admin_secret.stat.uid }},
+          mode {{ opencloud_admin_secret.stat.mode }}
+      when: is_dungeon
+
+    - name: Stat the former .env files of the infrastructure stack
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: former_env_files
+      loop:
+        - /etc/docker/infrastructure/.env
+        - /etc/docker/infrastructure/.outbound.env
+        - /etc/docker/infrastructure/.healthmonitor.env
+
+    - name: Check the former .env files of the infrastructure stack are gone
+      ansible.builtin.assert:
+        that: not item.stat.exists
+        fail_msg: "{{ item.item }} still exists"
+      loop: "{{ former_env_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
 - name: Verify the Paperless secrets
   hosts: all
   become: true

@@ -54,6 +54,28 @@
         group: root
         mode: '0600'
 
+    # Simulates a host set up while Pi-hole, outbound and healthmonitor read .env files, so verify can check the
+    # secrets role removes them.
+    - name: Ensure the infrastructure stack directory exists like on a host set up before
+      ansible.builtin.file:
+        path: /etc/docker/infrastructure
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Plant the former .env files of the infrastructure stack
+      ansible.builtin.copy:
+        content: "OLD=value\n"
+        dest: "{{ item }}"
+        owner: root
+        group: root
+        mode: '0600'
+      loop:
+        - /etc/docker/infrastructure/.env
+        - /etc/docker/infrastructure/.outbound.env
+        - /etc/docker/infrastructure/.healthmonitor.env
+
     # Simulates a host that still trusts an old root CA in the system store, under the file name the role used before,
     # so verify can check the role replaces it with the current one.
     - name: Plant an old root CA in the system trust store

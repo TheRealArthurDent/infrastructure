@@ -14,8 +14,14 @@ networks:
     external: true
     name: siz
 secrets:
+  containermon_notification_url:
+    file: /etc/docker/infrastructure/secrets/containermon_notification_url
   metrics_writer_password:
     file: /etc/docker/infrastructure/secrets/metrics_writer_password
+  outbound_api_password:
+    file: /etc/docker/infrastructure/secrets/outbound_api_password
+  pihole_api_password:
+    file: /etc/docker/infrastructure/secrets/pihole_api_password
   restic_passphrase:
     file: /etc/docker/infrastructure/secrets/restic_passphrase
 services:
@@ -33,7 +39,7 @@ services:
       INFO: '1'
       POST: '0'
     hostname: docker-socket-proxy
-    image: linuxserver/socket-proxy:3.4.7-r0-ls103@sha256:e5d819de59b343c01b2fe7adc7fad3c7a60e5dba08e45f1ac317352bc08599b5
+    image: linuxserver/socket-proxy:3.4.7-r0-ls104@sha256:4e5e59efd3338205561c54262581992036e5a36ccca97d487b1d4ec41f9adc58
     networks:
     - docker-api
     - docker-api-host
@@ -53,8 +59,11 @@ services:
     - docker-socket-proxy
     dns:
     - 172.30.1.153
-    env_file:
-    - /etc/docker/infrastructure/.healthmonitor.env
+    entrypoint:
+    - /bin/sh
+    - -c
+    - set -e; CONTAINERMON_NOTIFICATION_URL="$$(cat /run/secrets/containermon_notification_url)";
+      export CONTAINERMON_NOTIFICATION_URL; exec /app/container-mon
     environment:
     - CONTAINERMON_CHECK_STOPPED=false
     - DOCKER_API_VERSION=1.44
@@ -65,6 +74,8 @@ services:
     - outbound
     - docker-api
     restart: unless-stopped
+    secrets:
+    - containermon_notification_url
   homepage:
     cap_drop:
     - ALL
@@ -123,14 +134,13 @@ services:
     - 127.0.0.1
     - 172.30.2.52
     - 9.9.9.9
-    env_file:
-    - /etc/docker/infrastructure/.outbound.env
     environment:
       FTLCONF_dns_dnssec: 'true'
       FTLCONF_dns_listeningMode: ALL
       FTLCONF_dns_upstreams: 172.30.2.52
       FTLCONF_misc_dnsmasq_lines: edns-packet-max=1232
       TZ: Europe/Berlin
+      WEBPASSWORD_FILE: outbound_api_password
     hostname: outbound
     image: pihole/pihole:2026.11.0
     networks:
@@ -138,6 +148,8 @@ services:
         ipv4_address: 172.30.1.153
       siz: {}
     restart: unless-stopped
+    secrets:
+    - outbound_api_password
     volumes:
     - outbound_pihole:/etc/pihole
   pihole:
@@ -148,14 +160,13 @@ services:
     - 127.0.0.1
     - 172.30.2.52
     - 9.9.9.9
-    env_file:
-    - /etc/docker/infrastructure/.env
     environment:
       FTLCONF_dns_dnssec: 'true'
       FTLCONF_dns_listeningMode: ALL
       FTLCONF_dns_upstreams: 172.30.2.52
       FTLCONF_misc_dnsmasq_lines: edns-packet-max=1232
       TZ: Europe/Berlin
+      WEBPASSWORD_FILE: pihole_api_password
     hostname: pihole
     image: pihole/pihole:2026.11.0
     networks:
@@ -166,6 +177,8 @@ services:
     - 53:53/tcp
     - 53:53/udp
     restart: unless-stopped
+    secrets:
+    - pihole_api_password
     volumes:
     - /etc/docker/infrastructure/pihole/pihole:/etc/pihole
   portainer:
@@ -230,7 +243,7 @@ services:
         now - $$2 < 35 * 86400 } END { exit !ok }' /metrics/offsite_$${source}_check.prom;
         } || exit 1; done
     hostname: resticprofile
-    image: creativeprojects/resticprofile:0.33.1
+    image: creativeprojects/resticprofile:0.35.0
     init: true
     networks:
     - nginx

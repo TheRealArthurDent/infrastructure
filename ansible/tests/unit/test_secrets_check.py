@@ -17,16 +17,23 @@ SECRETS_ROLE = ANSIBLE_DIR / "roles" / "secrets"
 
 # What a raspi-like host with an sftp backup has, as (path, uid, gid, mode)
 FILES = [
-    ("/etc/docker/infrastructure/.env", 0, 0, 0o600),
-    ("/etc/docker/infrastructure/.outbound.env", 0, 0, 0o600),
-    ("/etc/docker/infrastructure/.healthmonitor.env", 0, 0, 0o600),
     ("/etc/docker/infrastructure/secrets/pihole_api_password", 0, 0, 0o600),
     ("/etc/docker/infrastructure/secrets/outbound_api_password", 0, 0, 0o600),
+    ("/etc/docker/infrastructure/secrets/containermon_notification_url", 0, 0, 0o600),
     ("/etc/docker/infrastructure/secrets/restic_passphrase", 0, 0, 0o600),
     ("/etc/docker/infrastructure/secrets/host_values.json", 0, 0, 0o600),
     ("/etc/docker/infrastructure/resticprofile/.ssh/id_ed25519", 0, 0, 0o600),
     ("/etc/docker/infrastructure/resticprofile/.ssh/id_ed25519.pub", 0, 0, 0o644),
     ("/etc/docker/smart-home/.env", 0, 0, 0o600),
+    ("/etc/docker/smart-home/secrets/deconz_vnc_password", 0, 0, 0o600),
+    ("/etc/docker/smart-home/secrets/mosquitto_password", 0, 0, 0o600),
+    ("/etc/docker/smart-home/secrets/mosquitto_homeassistant_password", 0, 0, 0o600),
+    ("/etc/docker/smart-home/secrets/homeassistant_secrets.yaml", 0, 0, 0o600),
+]
+# What a host running OpenCloud adds
+OPENCLOUD_FILES = [
+    ("/etc/docker/opencloud/.env", 0, 0, 0o600),
+    ("/etc/docker/opencloud/secrets/admin_password", 1000, 0, 0o400),
 ]
 HOST_VALUES = {"dungeon_ssh_port": "2222"}
 VARS = {
@@ -142,12 +149,27 @@ def test_refuses_a_secret_file_others_can_read(tmp_path):
 def test_refuses_a_file_of_the_wrong_owner(tmp_path):
     root = tmp_path / "root"
     write_files(root)
-    os.chown(root / "etc/docker/infrastructure/.env", 1000, 0)
+    os.chown(root / "etc/docker/infrastructure/secrets/containermon_notification_url", 1000, 0)
 
     result = run_check(tmp_path, root)
 
     assert result.returncode != 0
-    assert "/etc/docker/infrastructure/.env" in output(result)
+    assert "/etc/docker/infrastructure/secrets/containermon_notification_url" in output(result)
+
+
+@needs_root
+@pytest.mark.parametrize("missing", [path for path, *_ in OPENCLOUD_FILES])
+def test_opencloud_needs_its_files_owned_by_its_container_user(tmp_path, missing):
+    root = tmp_path / "root"
+    write_files(root, FILES + [f for f in OPENCLOUD_FILES if f[0] != missing])
+
+    result = run_check(tmp_path, root, extra_vars={"secrets_opencloud_env": True})
+    assert result.returncode != 0
+    assert missing in output(result)
+
+    write_files(root, OPENCLOUD_FILES)
+    result = run_check(tmp_path, root, extra_vars={"secrets_opencloud_env": True})
+    assert result.returncode == 0, output(result)
 
 
 @needs_root
