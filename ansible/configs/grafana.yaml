@@ -198,3 +198,44 @@ grafana_alert_rule_groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [75]}
+  - folderUid: infrastructure
+    title: Backups
+    interval: 300
+    rules:
+      # The offsite target's usage, its provider's snapshots included (offsite-metrics.sh, written after each copy,
+      # #60). At 80 % there's still time to thin out the retention or move to a bigger plan. A copy that stops is the
+      # resticprofile healthcheck's job, so a missing value is no alert here.
+      - uid: offsite-storage
+        title: Offsite storage almost full
+        condition: C
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{% raw %}{{ $labels.host }}: the offsite target is {{ humanize $values.A.Value }}% full{% endraw %}"
+        data:
+          - refId: A
+            datasourceUid: victoriametrics
+            queryType: ''
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              expr: max by (host) (100 * resticprofile_offsite_disk_used_bytes / resticprofile_offsite_disk_size_bytes)
+              instant: true
+              range: false
+          - refId: C
+            datasourceUid: __expr__
+            queryType: ''
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              refId: C
+              intervalMs: 1000
+              maxDataPoints: 43200
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [80]}
