@@ -79,6 +79,9 @@ resticprofile_build_info{goversion="go1.24",version="0.33.1"} 1
 restic_build_info{version="0.19.1"} 1
 """
 OFFSITE_PROM = 'resticprofile_offsite_last_success_timestamp_seconds{source="raspi"} 1763500000\n'
+# The offsite target's usage, as offsite-metrics.sh writes it: a quarter of 1 TB
+OFFSITE_DISK_PROM = ("resticprofile_offsite_disk_size_bytes 1000000000000\n"
+                     "resticprofile_offsite_disk_used_bytes 250000000000\n")
 
 
 def docker_available():
@@ -121,6 +124,7 @@ def monitoring_stack(tmp_path, password, publish_grafana=False):
     metrics.mkdir()
     (metrics / "backup.prom").write_text(BACKUP_PROM)
     (metrics / "offsite_raspi_last_success.prom").write_text(OFFSITE_PROM)
+    (metrics / "offsite_disk.prom").write_text(OFFSITE_DISK_PROM)
     metrics.chmod(0o755)
     hwmon = tmp_path / "hwmon"
     device = hwmon / "devices/soc/soc:firmware/raspberrypi-hwmon"

@@ -126,3 +126,13 @@ def test_a_hot_host_alerts_before_the_firmware_throttles():
     hot = rule("temperature")
     assert hot["data"][0]["model"]["expr"] == "max by (host) (temp_temp)"
     assert hot["data"][-1]["model"]["conditions"][0]["evaluator"] == {"type": "gt", "params": [75]}
+
+
+def test_the_offsite_target_alerts_before_its_quota_runs_out():
+    """offsite-metrics.sh writes the target's usage after each copy (#60); at 80 % there's time to prune or upgrade."""
+    full = rule("offsite-storage")
+    assert full["data"][0]["model"]["expr"] == (
+        "max by (host) (100 * resticprofile_offsite_disk_used_bytes / resticprofile_offsite_disk_size_bytes)"
+    )
+    assert full["noDataState"] == "OK"
+    assert full["data"][-1]["model"]["conditions"][0]["evaluator"] == {"type": "gt", "params": [80]}
