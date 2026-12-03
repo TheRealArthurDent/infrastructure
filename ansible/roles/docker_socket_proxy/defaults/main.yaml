@@ -8,3 +8,7 @@ docker_socket_proxy_memory_limit: 64m
 # A port on the host's loopback for the proxy, for clients on the host itself (testbench: Claude, claude_agent). Empty:
 # no port, only the network docker-api.
 docker_socket_proxy_host_port: ''
+
+# Whether the proxy also serves the containers' logs (GET /containers/<id>/logs). Off by default; testbench switches it
+# on for the checks Claude runs on the host after a rollout.
+docker_socket_proxy_allow_logs: false

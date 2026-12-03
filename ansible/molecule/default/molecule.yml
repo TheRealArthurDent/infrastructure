@@ -63,6 +63,7 @@ provisioner:
         claude_agent_enabled: true
         secrets_claude_agent: true
         docker_socket_proxy_host_port: 2375
+        docker_socket_proxy_allow_logs: true
         # Two of the four repositories: smart-home with its collection, homelab-engineering with the Claude config
         claude_agent_repos: [smart-home, homelab-engineering]
         # Like group_vars/all/monitoring.yaml: the agent writes to dungeon, resolved through etc_hosts above

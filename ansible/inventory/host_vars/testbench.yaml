@@ -21,3 +21,5 @@ claude_agent_enabled: true
 secrets_claude_agent: true
 # The Docker API, read-only, for Claude on the host (not in the docker group)
 docker_socket_proxy_host_port: 2375
+# ... and the containers' logs, for its checks after a rollout
+docker_socket_proxy_allow_logs: true
