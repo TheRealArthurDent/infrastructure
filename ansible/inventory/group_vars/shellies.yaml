@@ -22,6 +22,6 @@ shelly_devices:
     mac: 78EE4CCEED28
   shutter-bedroom:
     mac: D48AFC768E7C
-  shelly-plug-test:
+  shelly-plug-testbench:
     wifi_fallback: WLAN-Keller
     mac: ""

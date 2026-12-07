@@ -20,7 +20,7 @@ import yaml
 from pykeepass import create_database
 
 ANSIBLE_DIR = Path(__file__).parents[2]
-HOST = "shelly-plug-test"
+HOST = "shelly-plug-testbench"
 MAC = "AABBCCDDEEFF"
 DEVICE_ID = "shellyplugmg3-aabbccddeeff"
 PASSWORD = "LEAKCANARY-shelly tes$abc{{ x }} #c"

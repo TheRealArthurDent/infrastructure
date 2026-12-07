@@ -32,6 +32,7 @@ all:
           ansible_host: 192.168.1.137
         shutter-bedroom:
           ansible_host: 192.168.1.96
-        # Plug M Gen3 for testing; gets its address once it is onboarded and reserved in the Fritzbox
-        shelly-plug-test:
+        # Plug M Gen3 that powers testbench (switch it to start testbench remotely); gets its address once it is
+        # onboarded and reserved in the Fritzbox
+        shelly-plug-testbench:
           ansible_host: ""
