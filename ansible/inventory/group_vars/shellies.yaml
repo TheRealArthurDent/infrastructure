@@ -1,0 +1,25 @@
+---
+# Shelly devices (#89). They are reached over HTTP from the control node, so the plays run there
+# (connection: local) and must not become root on it.
+ansible_become: false
+
+# Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name).
+# The playbooks check the MAC before they change anything, so a mixed-up address never configures another device.
+# An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
+shelly_devices:
+  light-storeroom:
+    mac: ""
+  light-bedroom:
+    mac: ""
+  shellyplus2pm-a0dd6c32bba0:
+    mac: A0DD6C32BBA0
+  shellyplus2pm-c4d8d5418b5c:
+    mac: C4D8D5418B5C
+  shellyplus2pm-c4d8d541a008:
+    mac: C4D8D541A008
+  shellyplus2pm-78ee4cceed28:
+    mac: 78EE4CCEED28
+  shellyplus2pm-d48afc768e7c:
+    mac: D48AFC768E7C
+  shelly-plug-test:
+    mac: ""

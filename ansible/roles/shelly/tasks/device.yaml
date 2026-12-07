@@ -1,0 +1,52 @@
+---
+# Reads the device behind shelly_device_url and stops unless its MAC is the one in the inventory, before anything
+# is changed.
+- name: Read the device info
+  shelly_rpc:
+    url: "{{ shelly_device_url }}"
+    method: Shelly.GetDeviceInfo
+    password: "{{ shelly_admin_password }}"
+  register: shelly_device_info
+
+- name: Ensure the MAC of the device is in the inventory
+  ansible.builtin.assert:
+    that: shelly_mac | length > 0
+    fail_msg: >-
+      No MAC configured for {{ inventory_hostname }}. The device at {{ shelly_device_url }} has
+      mac: {{ shelly_device_info.result.mac }} (id {{ shelly_device_info.result.id }}). Check it (label, name of
+      its access point) and enter it in inventory/group_vars/shellies.yaml.
+    quiet: true
+
+- name: Ensure the device is the one in the inventory
+  ansible.builtin.assert:
+    that: shelly_mac | upper | replace(':', '') == shelly_device_info.result.mac | upper
+    fail_msg: >-
+      The device at {{ shelly_device_url }} is not {{ inventory_hostname }}: expected mac: {{ shelly_mac }},
+      found mac: {{ shelly_device_info.result.mac }} (id {{ shelly_device_info.result.id }}).
+    quiet: true
+
+- name: Ensure the device speaks the Gen2+ API
+  ansible.builtin.assert:
+    that: shelly_device_info.result.gen | int >= 2
+    fail_msg: "{{ inventory_hostname }} is a Gen{{ shelly_device_info.result.gen }} device, only Gen2+ is supported."
+    quiet: true
+
+# A device without a login (factory state, or set up with the Shelly app) gets one. ha1 is SHA-256 of
+# admin:<device id>:<password>.
+- name: Ensure the device has its login
+  shelly_rpc:
+    url: "{{ shelly_device_url }}"
+    method: Shelly.SetAuth
+    params:
+      user: admin
+      realm: "{{ shelly_device_info.result.id }}"
+      ha1: "{{ ('admin:' ~ shelly_device_info.result.id ~ ':' ~ shelly_admin_password) | hash('sha256') }}"
+  when: not shelly_device_info.result.auth_en
+  no_log: true
+
+- name: Read the device config
+  shelly_rpc:
+    url: "{{ shelly_device_url }}"
+    method: Shelly.GetConfig
+    password: "{{ shelly_admin_password }}"
+  register: shelly_config

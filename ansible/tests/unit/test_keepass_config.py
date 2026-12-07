@@ -7,7 +7,8 @@ import pytest
 import yaml
 
 ANSIBLE_DIR = Path(__file__).parents[2]
-PLAYBOOKS = ["secrets.yaml", "bootstrap.yaml", "check-certificates.yaml", "setup-pihole.yaml", "setup-grafana.yaml"]
+PLAYBOOKS = ["secrets.yaml", "bootstrap.yaml", "check-certificates.yaml", "setup-pihole.yaml", "setup-grafana.yaml",
+             "onboard-shelly.yaml", "setup-shelly.yaml"]
 LOCAL_CONFIG = "inventory/group_vars/all/local.yaml"
 LOCAL_EXAMPLE = "inventory/group_vars/all/local.example.yaml"
 

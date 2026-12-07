@@ -1,0 +1,92 @@
+---
+# Baseline of a device in the home network (setup-shelly.yaml): reads the config and sets only what differs.
+- name: Ensure the device has an address in the inventory
+  ansible.builtin.assert:
+    that: shelly_url != 'http://'
+    fail_msg: >-
+      {{ inventory_hostname }} has no address yet: reserve it in the Fritzbox and enter it as ansible_host in
+      inventory/hosts.yaml.
+    quiet: true
+
+- name: Read the credentials
+  ansible.builtin.import_tasks: credentials.yaml
+  vars:
+    shelly_credentials_wifi: false
+
+- name: Check the device
+  ansible.builtin.include_tasks: device.yaml
+  vars:
+    shelly_device_url: "{{ shelly_url }}"
+
+- name: Ensure the baseline is set
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: "{{ item.method }}"
+    params:
+      config: "{{ item.config }}"
+    password: "{{ shelly_admin_password }}"
+  loop:
+    - method: Sys.SetConfig
+      component: sys
+      config:
+        device:
+          name: "{{ shelly_name }}"
+        location:
+          tz: "{{ shelly_timezone }}"
+        sntp:
+          server: "{{ shelly_sntp_server }}"
+    - method: Cloud.SetConfig
+      component: cloud
+      config:
+        enable: "{{ shelly_cloud_enabled | bool }}"
+    - method: MQTT.SetConfig
+      component: mqtt
+      config:
+        enable: "{{ shelly_mqtt_enabled | bool }}"
+    - method: WiFi.SetConfig
+      component: wifi
+      config:
+        ap:
+          enable: false
+  loop_control:
+    label: "{{ item.method }}"
+  when: >-
+    shelly_config.result[item.component]
+    != shelly_config.result[item.component] | combine(item.config, recursive=True)
+  register: shelly_baseline
+
+- name: Read the system status
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Sys.GetStatus
+    password: "{{ shelly_admin_password }}"
+  register: shelly_sys_status
+
+- name: Report an available firmware update
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }}: firmware {{ shelly_sys_status.result.available_updates.stable.version }} is
+      available (installed: {{ shelly_device_info.result.ver }}).
+      {{ 'Installing it.' if shelly_firmware_update | bool else 'Install it with -e shelly_firmware_update=true.' }}
+  when: shelly_sys_status.result.available_updates.stable is defined
+
+# Restarts the device, so it covers a restart the baseline asks for.
+- name: Ensure the stable firmware is installed
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Shelly.Update
+    params:
+      stage: stable
+    password: "{{ shelly_admin_password }}"
+  register: shelly_update
+  when: shelly_firmware_update | bool and shelly_sys_status.result.available_updates.stable is defined
+
+- name: Restart the device for the new settings
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Shelly.Reboot
+    password: "{{ shelly_admin_password }}"
+  when:
+    - shelly_update is skipped
+    - shelly_baseline.results | selectattr('result', 'defined') | map(attribute='result') | select('mapping')
+      | selectattr('restart_required') | list | length > 0

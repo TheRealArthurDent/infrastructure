@@ -1,0 +1,28 @@
+---
+# Shelly devices (#89): the inventory group shellies lists them, group_vars/shellies.yaml their MAC and name.
+
+# Where the device answers: in the home network, and on its own access point while it is onboarded
+shelly_url: "http://{{ ansible_host }}"
+shelly_onboard_url: http://192.168.33.1
+shelly_mac: "{{ (shelly_devices[inventory_hostname] | default({})).mac | default('') }}"
+shelly_name: "{{ (shelly_devices[inventory_hostname] | default({})).name | default(inventory_hostname) }}"
+
+# Baseline, the same for every device (setup-shelly.yaml). Home Assistant talks to the devices locally, so they
+# need neither the Shelly cloud nor MQTT.
+shelly_timezone: Europe/Berlin
+shelly_sntp_server: time.google.com
+shelly_cloud_enabled: false
+shelly_mqtt_enabled: false
+# Install an available stable firmware (-e shelly_firmware_update=true); otherwise it is only reported.
+shelly_firmware_update: false
+
+# How long onboard-shelly.yaml waits for the device to join the WLAN
+shelly_wifi_retries: 30
+shelly_wifi_delay: 2
+
+# KeePass entries (in the host's database, raspberry): the device login (user admin, the entry's password) and the
+# WLAN (SSID as user name, the entry's password). Give shelly_admin_password, shelly_wifi_ssid and
+# shelly_wifi_password as extra vars to run without KeePass.
+shelly_keepass_group: Shelly
+shelly_keepass_admin_title: admin
+shelly_keepass_wifi_title: WLAN

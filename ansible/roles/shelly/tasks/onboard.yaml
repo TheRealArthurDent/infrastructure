@@ -1,0 +1,90 @@
+---
+# Onboarding of a new or reset device through its own access point (onboard-shelly.yaml): login, name and WLAN,
+# then the access point goes off. The control node must be connected to the device's access point.
+- name: Read the credentials
+  ansible.builtin.import_tasks: credentials.yaml
+  vars:
+    shelly_credentials_wifi: true
+
+- name: Check the device
+  ansible.builtin.include_tasks: device.yaml
+  vars:
+    shelly_device_url: "{{ shelly_onboard_url }}"
+
+- name: Ensure the device name is set
+  shelly_rpc:
+    url: "{{ shelly_onboard_url }}"
+    method: Sys.SetConfig
+    params:
+      config:
+        device:
+          name: "{{ shelly_name }}"
+    password: "{{ shelly_admin_password }}"
+  when: shelly_config.result.sys.device.name != shelly_name
+
+- name: Read the WLAN status
+  shelly_rpc:
+    url: "{{ shelly_onboard_url }}"
+    method: WiFi.GetStatus
+    password: "{{ shelly_admin_password }}"
+  register: shelly_wifi_status
+
+# The password can't be read back: the WLAN is set again unless the device is connected to it.
+- name: Ensure the device joins the WLAN
+  shelly_rpc:
+    url: "{{ shelly_onboard_url }}"
+    method: WiFi.SetConfig
+    params:
+      config:
+        sta:
+          ssid: "{{ shelly_wifi_ssid }}"
+          pass: "{{ shelly_wifi_password }}"
+          enable: true
+    password: "{{ shelly_admin_password }}"
+  when: >-
+    shelly_config.result.wifi.sta.ssid != shelly_wifi_ssid
+    or not shelly_config.result.wifi.sta.enable
+    or shelly_wifi_status.result.status != 'got ip'
+  no_log: true
+
+- name: Wait for the device to get an address in the WLAN
+  shelly_rpc:
+    url: "{{ shelly_onboard_url }}"
+    method: WiFi.GetStatus
+    password: "{{ shelly_admin_password }}"
+  register: shelly_wifi_status
+  until: shelly_wifi_status.result.status == 'got ip'
+  retries: "{{ shelly_wifi_retries }}"
+  delay: "{{ shelly_wifi_delay }}"
+  failed_when: false
+  when: not ansible_check_mode
+
+# The access point stays on until the device is in the WLAN: otherwise a wrong WLAN password would leave it
+# unreachable until a factory reset.
+- name: Ensure the device is in the WLAN
+  ansible.builtin.assert:
+    that: shelly_wifi_status.result.status == 'got ip'
+    fail_msg: >-
+      {{ inventory_hostname }} did not connect to the WLAN (status {{ shelly_wifi_status.result.status }}).
+      Check the WLAN entry in KeePass; the access point stays on.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Show the address of the device in the WLAN
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} is in the WLAN as {{ shelly_wifi_status.result.sta_ip }}. Reserve this address in
+      the Fritzbox, enter it as ansible_host in inventory/hosts.yaml and run setup-shelly.yaml.
+  when: not ansible_check_mode
+
+# Last: the control node loses its connection to the device with it.
+- name: Ensure the access point is off
+  shelly_rpc:
+    url: "{{ shelly_onboard_url }}"
+    method: WiFi.SetConfig
+    params:
+      config:
+        ap:
+          enable: false
+    password: "{{ shelly_admin_password }}"
+  when: shelly_config.result.wifi.ap.enable

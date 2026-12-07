@@ -13,3 +13,25 @@ all:
       ansible_host: 192.168.1.7
       ansible_port: 4242
       ansible_user: testuser
+  children:
+    # Shelly devices (#89), configured through their local API by onboard-shelly.yaml and setup-shelly.yaml, never
+    # over ssh. The address is the one reserved in the Fritzbox; MAC and name are in group_vars/shellies.yaml.
+    shellies:
+      hosts:
+        light-storeroom:
+          ansible_host: 192.168.1.122
+        light-bedroom:
+          ansible_host: 192.168.1.124
+        shellyplus2pm-a0dd6c32bba0:
+          ansible_host: 192.168.1.126
+        shellyplus2pm-c4d8d5418b5c:
+          ansible_host: 192.168.1.127
+        shellyplus2pm-c4d8d541a008:
+          ansible_host: 192.168.1.128
+        shellyplus2pm-78ee4cceed28:
+          ansible_host: 192.168.1.137
+        shellyplus2pm-d48afc768e7c:
+          ansible_host: 192.168.1.96
+        # Plug M Gen3 for testing; gets its address once it is onboarded and reserved in the Fritzbox
+        shelly-plug-test:
+          ansible_host: ""

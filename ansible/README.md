@@ -12,6 +12,7 @@ Contents:
 - [Daily business](#daily-business)
   - [Renewing the root CA](#renewing-the-root-ca)
 - [Claude on testbench](#claude-on-testbench)
+- [Shelly devices](#shelly-devices)
 - [Stack components](#stack-components)
 - [Set up a host (new install or after a crash)](#set-up-a-host-new-install-or-after-a-crash)
   - [1. Flash the SSD](#1-flash-the-ssd)
@@ -40,6 +41,8 @@ Contents:
 | `check-certificates.yaml` | Copies the root CA from KeePass to the host and into its system trust store, renews `/etc/docker/infrastructure/nginx/<host>.pem` when it expires within 30 days or isn't signed by that CA, restarts nginx and the containers labelled `root-ca.restart-on-change=true` when the root CA changes. Stops on an expired root CA, warns 400 days before it expires, and never issues a host certificate that outlives the root |
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
 | `setup-grafana.yaml` | Syncs the data sources and folders from `configs/grafana.yaml` and the dashboards from `configs/grafana/dashboards/<folder uid>/<dashboard uid>.json` through Grafana's HTTP API, and deletes the ones Grafana holds beyond them (only on the host running the `monitoring` component) |
+| `onboard-shelly.yaml` | Role `shelly` (`onboard`): login, name and WLAN of a new or reset Shelly through its own access point, then switches the access point off ([Shelly devices](#shelly-devices)). Opens KeePass (`raspberry`) |
+| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, cloud, MQTT, access point off, firmware check) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
 
 ## Hosts
 
@@ -146,6 +149,8 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench` | `smart-home/deconz - Phoscon-GW/Deconz VNC` | password of deCONZ' VNC |
 | `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (`discord_webhook_url` in its `secrets.yaml`) |
 | `raspberry`, `testbench` | `GitHub/NodeRed` | fields `username` and `email` |
+| `raspberry` | `Shelly/admin` | password of the Shelly devices' user `admin` (`onboard-shelly.yaml`, `setup-shelly.yaml`) |
+| `raspberry` | `Shelly/WLAN` | user name: the SSID of the home WLAN, password: its password (`onboard-shelly.yaml`) |
 | `ca` | `Domain/rootCA` | the root CA (`keepass_ca_database`): password, attachments `rootCA.pem` and `rootCA.key` |
 | `testbench`, `dungeon` | `OpenCloud/admin` | password: the initial password of OpenCloud's user `admin` (private-cloud) |
 | `testbench`, `dungeon` | `Paperless/secret key` | password: Paperless' Django secret key, a long random string (private-cloud) |
@@ -358,6 +363,40 @@ The login is a full `claude auth login`: Remote Control doesn't take a long-live
 Control also refuses to start in a workspace nobody has trusted yet, and until someone has enabled it once; only an
 interactive `claude` and `claude remote-control` ask for these. A
 change of version, settings or unit restarts the service, which ends the open sessions.
+
+## Shelly devices
+
+The Shelly devices (Gen2+, e.g. Plus 2PM, Plug M Gen3) are hosts of the inventory group `shellies` (#89):
+`inventory/hosts.yaml` gives the address reserved in the Fritzbox, `inventory/group_vars/shellies.yaml` the MAC and,
+optionally, the name. Both playbooks talk to the device's RPC API from the control node (connection local, module
+`shelly_rpc` of the role, which answers the device's SHA-256 digest login), read the credentials from the
+`raspberry` database and check the device's MAC before they change anything. Automations, scenes and entities stay
+in Home Assistant.
+
+A new or reset device:
+
+1. Add it to `shellies` in `inventory/hosts.yaml` (`ansible_host: ""` until it has an address) and to
+   `shelly_devices` in `inventory/group_vars/shellies.yaml`, with its MAC (12 hex digits; on the label, and the
+   end of its access point's name). With an empty MAC, the playbooks stop and name the MAC they found.
+2. Power it on and connect the control node to its access point (`ShellyPlugMG3-<MAC>`, `ShellyPlus2PM-<MAC>`, ...;
+   the device is at `192.168.33.1`). On WSL, connect Windows; WSL reaches the address through it.
+3. Onboard it: sets the login, the name and the WLAN, waits until the device has an address in the WLAN and shows it,
+   then switches the access point off. If the device doesn't get into the WLAN, the access point stays on.
+   ```sh
+   bin/with-keepass ansible-playbook onboard-shelly.yaml --limit <device>
+   ```
+4. Reconnect the control node to the home WLAN. In the Fritzbox (Home Network > Network > the device > edit), tick
+   "Always assign this network device the same IPv4 address", by hand. Enter the address as `ansible_host`.
+5. Baseline, and a second run that must end with `changed=0`:
+   ```sh
+   bin/with-keepass ansible-playbook setup-shelly.yaml --limit <device> --check --diff
+   bin/with-keepass ansible-playbook setup-shelly.yaml --limit <device>
+   ```
+
+A device set up with the Shelly app (Bluetooth) or one that is already in the WLAN skips steps 2 and 3:
+`setup-shelly.yaml` also sets a missing login. An available firmware update is reported; `-e
+shelly_firmware_update=true` installs it. The baseline values (time zone, NTP server, cloud, MQTT) are the
+`shelly_*` defaults in `roles/shelly/defaults/main.yaml`.
 
 ## Stack components
 

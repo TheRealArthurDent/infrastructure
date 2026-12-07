@@ -95,8 +95,9 @@ landing_page_disks: [/]
 
 # The order of the groups on the page; the bookmarks with the other hosts come last
 landing_page_groups: [Infrastructure, Monitoring, Smart home, Cloud]
-# The hosts the page links to
-landing_page_other_hosts: "{{ groups['all'] | reject('eq', inventory_hostname) | list }}"
+# The hosts the page links to: the other Pis, not the Shelly devices in the inventory (#89)
+landing_page_other_hosts: >-
+  {{ groups['all'] | reject('in', groups['shellies'] | default([])) | reject('eq', inventory_hostname) | list }}
 
 # The vhosts with a tile: those nginx serves on the host (Pi-hole's two also need their component) that have an entry
 landing_page_vhosts: >-
