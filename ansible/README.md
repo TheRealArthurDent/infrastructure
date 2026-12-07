@@ -398,10 +398,10 @@ A new or reset device:
    ```
 
 A device set up with the Shelly app (Bluetooth) or one that is already in the WLAN skips steps 2 and 3:
-`setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed and the run waits until the
-device runs it; `-e shelly_firmware_update=false` only reports it. A device whose entry has `wifi_fallback` (the
-title of a KeePass entry in the group `Shelly`) gets that WLAN as its second one (`sta1`); on the others, `sta1` is
-left alone. The baseline values (time zone, NTP server, cloud, MQTT, Bluetooth) are the
+`setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed and the run waits
+until the device runs it; `-e shelly_firmware_update=false` only reports it. A device whose entry has
+`wifi_fallback` (the title of a KeePass entry in the group `Shelly`) gets that WLAN as its second one (`sta1`); on
+the others, `sta1` is left alone. The baseline values (time zone, NTP server, cloud, MQTT, Bluetooth) are the
 `shelly_*` defaults in `roles/shelly/defaults/main.yaml`.
 
 ## Stack components
