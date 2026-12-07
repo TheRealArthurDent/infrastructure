@@ -3,7 +3,8 @@
 # (connection: local) and must not become root on it.
 ansible_become: false
 
-# Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name).
+# Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name)
+# and wifi_fallback (title of the KeePass entry in the group Shelly with a second WLAN; user name: SSID).
 # The playbooks check the MAC before they change anything, so a mixed-up address never configures another device.
 # An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
 shelly_devices:
@@ -22,4 +23,5 @@ shelly_devices:
   shutter-bedroom:
     mac: D48AFC768E7C
   shelly-plug-test:
+    wifi_fallback: WLAN-Keller
     mac: ""

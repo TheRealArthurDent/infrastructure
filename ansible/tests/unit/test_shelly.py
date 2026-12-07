@@ -26,6 +26,8 @@ DEVICE_ID = "shellyplugmg3-aabbccddeeff"
 PASSWORD = "LEAKCANARY-shelly tes$abc{{ x }} #c"
 WIFI_SSID = "home-wlan"
 WIFI_PASSWORD = "LEAKCANARY-wifi pa'ss\"word"
+FALLBACK_SSID = "cellar-wlan"
+FALLBACK_PASSWORD = "LEAKCANARY-cellar {{ y }}"
 NONCE = "AAAAAABn0ncE"
 KEEPASS_PASSWORD = "keepass-master"
 READ_METHODS = ("Shelly.GetDeviceInfo", "Shelly.GetConfig", "Sys.GetStatus", "WiFi.GetStatus", "WiFi.GetConfig")
@@ -45,6 +47,7 @@ def factory_config():
         "wifi": {"ap": {"ssid": "ShellyPlugMG3-AABBCCDDEEFF", "is_open": True, "enable": True},
                  "sta": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"},
                  "sta1": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"}},
+        "ble": {"rpc": {"enable": True}, "observer": {"enable": False}},
         "switch:0": {"id": 0, "name": None},
     }
 
@@ -54,7 +57,11 @@ class FakeShelly:
         self.config = factory_config()
         self.ha1 = None
         self.wifi_password = None
+        self.wifi_fallback_password = None
         self.updates = {}
+        self.version = "1.5.0"
+        # Calls until a started firmware update has been installed (None: no update running, -1: it never finishes)
+        self.update_countdown = None
         self.calls = []
 
     def set_calls(self):
@@ -68,13 +75,26 @@ class FakeShelly:
         self.config["wifi"]["sta"].update({"ssid": WIFI_SSID, "enable": True})
         self.wifi_password = WIFI_PASSWORD
         self.config["wifi"]["ap"]["enable"] = False
+        self.config["ble"]["rpc"]["enable"] = False
+
+    def busy(self):
+        """While a firmware update runs, the device doesn't answer (download, restart)."""
+        if self.update_countdown is None or self.update_countdown < 0:
+            return False
+        if self.update_countdown == 0:
+            self.version = self.updates["stable"]["version"]
+            self.updates = {}
+            self.update_countdown = None
+            return False
+        self.update_countdown -= 1
+        return True
 
     def rpc(self, method, params):
         self.calls.append((method, params))
         component = method.split(".")[0].lower()
         if method == "Shelly.GetDeviceInfo":
             return {"name": self.config["sys"]["device"]["name"], "id": DEVICE_ID, "mac": MAC,
-                    "model": "S3PL-20112EU", "gen": 3, "fw_id": "x", "ver": "1.5.0", "app": "PlugMG3",
+                    "model": "S3PL-20112EU", "gen": 3, "fw_id": "x", "ver": self.version, "app": "PlugMG3",
                     "auth_en": self.ha1 is not None, "auth_domain": DEVICE_ID if self.ha1 else None}
         if method == "Shelly.GetConfig":
             return copy.deepcopy(self.config)
@@ -94,19 +114,23 @@ class FakeShelly:
         if method == "Shelly.Reboot":
             return None
         if method == "Shelly.Update":
+            # Returns at once; the device downloads, installs and restarts in the background.
+            self.update_countdown = -1 if self.updates.get("broken") else 2
             return None
-        if method.endswith(".SetConfig") and component in ("sys", "cloud", "mqtt", "wifi"):
+        if method.endswith(".SetConfig") and component in ("sys", "cloud", "mqtt", "wifi", "ble"):
             update = copy.deepcopy(params["config"])
             for section in ("ap", "sta", "sta1"):
                 if component == "wifi" and "pass" in update.get(section, {}):
                     if section == "sta":
                         self.wifi_password = update[section]["pass"]
+                    if section == "sta1":
+                        self.wifi_fallback_password = update[section]["pass"]
                     del update[section]["pass"]
             unknown = self._unknown_keys(self.config[component], update)
             if unknown:
                 raise ValueError(f"unknown keys {unknown}")
             self._merge(self.config[component], update)
-            return {"restart_required": component == "mqtt"}
+            return {"restart_required": component in ("mqtt", "ble")}
         raise ValueError(f"unknown method {method}")
 
     def _unknown_keys(self, current, update, prefix=""):
@@ -150,6 +174,9 @@ def handler_for(device):
                 self.send_error(404)
                 return
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if device.busy():
+                self.send_error(503)
+                return
             if not device.authorized(self.headers.get("Authorization")):
                 self.send_response(401)
                 self.send_header("WWW-Authenticate", f'Digest qop="auth", realm="{DEVICE_ID}", nonce="{NONCE}", '
@@ -183,10 +210,11 @@ def run(device, tmp_path):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
 
-    def _run(playbook, *args, mac=MAC, password=PASSWORD, limit=HOST, keepass=None):
+    def _run(playbook, *args, mac=MAC, password=PASSWORD, limit=HOST, keepass=None, fallback=False):
         extra_vars = tmp_path / "extra_vars.yaml"
         values = {"shelly_url": url, "shelly_onboard_url": url, "shelly_mac": mac,
-                  "shelly_wifi_retries": 2, "shelly_wifi_delay": 0}
+                  "shelly_wifi_retries": 2, "shelly_wifi_delay": 0,
+                  "shelly_update_retries": 4, "shelly_update_delay": 0}
         env = {**os.environ, "ANSIBLE_TIMEOUT": "3"}
         if keepass:
             values["local_keepass_databases"] = {"raspberry": {"db": str(keepass), "key": ""}}
@@ -196,6 +224,11 @@ def run(device, tmp_path):
             # Like lookup results, the secrets are data, not templates: '{{' in a password stays as it is.
             secrets = {"shelly_admin_password": password, "shelly_wifi_password": WIFI_PASSWORD,
                        "shelly_wifi_ssid": WIFI_SSID}
+            if fallback:
+                secrets.update({"shelly_wifi_fallback_ssid": FALLBACK_SSID,
+                                "shelly_wifi_fallback_password": FALLBACK_PASSWORD})
+        # The test plug has a second WLAN in the inventory; the tests switch it on only where they need it.
+        values["shelly_wifi_fallback_title"] = "WLAN-Keller" if fallback else ""
         extra_vars.write_text(json.dumps(values)[:-1] + "".join(
             f", {name}: !unsafe {json.dumps(value)}" for name, value in secrets.items()) + "}")
         return subprocess.run(
@@ -403,6 +436,66 @@ def test_the_module_uses_no_deprecated_api(run, device):
     assert "DEPRECATION" not in result.stdout + result.stderr
 
 
+def test_baseline_switches_bluetooth_off(run, device):
+    device.provision()
+    device.config["ble"]["rpc"]["enable"] = True
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["ble"]["rpc"]["enable"] is False
+    assert ("Shelly.Reboot", {}) in device.set_calls()
+
+
+def test_baseline_switches_bluetooth_off_on_firmware_before_2(run, device):
+    # Before firmware 2.0, BLE had a switch of its own besides the RPC channel.
+    device.provision()
+    device.config["ble"] = {"enable": True, "rpc": {"enable": True}, "observer": {"enable": False}}
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["ble"]["enable"] is False
+    assert device.config["ble"]["rpc"]["enable"] is False
+
+
+def test_baseline_sets_the_second_wlan_of_a_device_that_has_one(run, device):
+    device.provision()
+    result = run("setup-shelly.yaml", fallback=True)
+    assert result.returncode == 0, output(result)
+    assert device.config["wifi"]["sta1"]["ssid"] == FALLBACK_SSID
+    assert device.config["wifi"]["sta1"]["enable"] is True
+    assert device.wifi_fallback_password == FALLBACK_PASSWORD
+    # The first WLAN stays as it is
+    assert device.config["wifi"]["sta"]["ssid"] == WIFI_SSID
+    assert "LEAKCANARY" not in result.stdout + result.stderr
+
+
+def test_the_second_wlan_twice_changes_nothing(run, device):
+    device.provision()
+    assert run("setup-shelly.yaml", fallback=True).returncode == 0
+    device.calls.clear()
+    result = run("setup-shelly.yaml", fallback=True)
+    assert result.returncode == 0, output(result)
+    assert device.set_calls() == []
+
+
+def test_a_device_without_a_second_wlan_keeps_its_own(run, device):
+    device.provision()
+    device.config["wifi"]["sta1"].update({"ssid": "other", "enable": True})
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["wifi"]["sta1"]["ssid"] == "other"
+
+
+def test_the_second_wlan_comes_from_keepass(run, device, keepass):
+    device.provision()
+    result = run("setup-shelly.yaml", keepass=keepass, fallback=True)
+    assert result.returncode == 0, output(result)
+    assert device.config["wifi"]["sta1"]["ssid"] == FALLBACK_SSID
+    assert device.wifi_fallback_password == FALLBACK_PASSWORD
+
+
+def test_the_test_plug_has_the_cellar_wlan_as_its_second():
+    assert shelly_vars()["shelly_devices"][HOST]["wifi_fallback"] == "WLAN-Keller"
+
+
 def test_baseline_twice_changes_nothing(run, device):
     device.provision(timezone=None)
     assert run("setup-shelly.yaml").returncode == 0
@@ -445,6 +538,17 @@ def test_baseline_installs_an_available_firmware_update(run, device):
     result = run("setup-shelly.yaml")
     assert result.returncode == 0, output(result)
     assert ("Shelly.Update", {"stage": "stable"}) in device.set_calls()
+    # The run waits until the device runs the new firmware
+    assert device.version == "1.6.0"
+    assert "1.6.0 installed" in result.stdout
+
+
+def test_a_firmware_update_that_does_not_finish_fails_the_run(run, device):
+    device.provision()
+    device.updates = {"stable": {"version": "1.6.0"}, "broken": True}
+    result = run("setup-shelly.yaml")
+    assert result.returncode != 0
+    assert "still runs firmware 1.5.0" in result.stdout
 
 
 # --- Secrets
@@ -467,6 +571,7 @@ def keepass(tmp_path):
     group = kp.add_group(kp.root_group, "Shelly")
     kp.add_entry(group, "admin", "admin", PASSWORD)
     kp.add_entry(group, "WLAN", WIFI_SSID, WIFI_PASSWORD)
+    kp.add_entry(group, "WLAN-Keller", FALLBACK_SSID, FALLBACK_PASSWORD)
     kp.save()
     return path
 

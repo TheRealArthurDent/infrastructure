@@ -12,6 +12,7 @@
   ansible.builtin.import_tasks: credentials.yaml
   vars:
     shelly_credentials_wifi: false
+    shelly_credentials_wifi_fallback: "{{ shelly_wifi_fallback_title | length > 0 }}"
 
 - name: Check the device
   ansible.builtin.include_tasks: device.yaml
@@ -48,12 +49,37 @@
       config:
         ap:
           enable: false
+    # Firmware 2.0 dropped BLE's own switch; only the RPC channel is left to switch off.
+    - method: BLE.SetConfig
+      component: ble
+      config: >-
+        {{ {'rpc': {'enable': shelly_bluetooth_enabled | bool}}
+           | combine({'enable': shelly_bluetooth_enabled | bool}
+                     if 'enable' in (shelly_config.result.ble | default({})) else {}) }}
   loop_control:
     label: "{{ item.method }}"
   when: >-
-    shelly_config.result[item.component]
+    item.component in shelly_config.result
+    and shelly_config.result[item.component]
     != shelly_config.result[item.component] | combine(item.config, recursive=True)
   register: shelly_baseline
+
+# The password can't be read back: the second WLAN is set again only when its name or switch differs.
+- name: Ensure the second WLAN is set
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: WiFi.SetConfig
+    params:
+      config:
+        sta1:
+          ssid: "{{ shelly_wifi_fallback_ssid }}"
+          pass: "{{ shelly_wifi_fallback_password }}"
+          enable: true
+    password: "{{ shelly_admin_password }}"
+  when:
+    - shelly_wifi_fallback_title | length > 0
+    - shelly_config.result.wifi.sta1.ssid != shelly_wifi_fallback_ssid or not shelly_config.result.wifi.sta1.enable
+  no_log: true
 
 - name: Read the system status
   shelly_rpc:
@@ -80,6 +106,33 @@
     password: "{{ shelly_admin_password }}"
   register: shelly_update
   when: shelly_firmware_update | bool and shelly_sys_status.result.available_updates.stable is defined
+
+# Shelly.Update only starts the update: the device downloads and installs it and restarts, unreachable meanwhile.
+- name: Wait for the device to run the new firmware
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Shelly.GetDeviceInfo
+    password: "{{ shelly_admin_password }}"
+  register: shelly_updated
+  until: shelly_updated.result is defined and shelly_updated.result.ver != shelly_device_info.result.ver
+  retries: "{{ shelly_update_retries }}"
+  delay: "{{ shelly_update_delay }}"
+  failed_when: false
+  when: shelly_update is changed and not ansible_check_mode
+
+- name: Ensure the new firmware is installed
+  ansible.builtin.assert:
+    that: shelly_new_firmware != shelly_device_info.result.ver
+    fail_msg: >-
+      {{ inventory_hostname }} still runs firmware {{ shelly_device_info.result.ver }}
+      {{ (shelly_update_retries | int) * (shelly_update_delay | int) }} seconds after the update to
+      {{ shelly_sys_status.result.available_updates.stable.version }} was started. Check the device's web
+      interface (Settings > Firmware) and its access to the update server.
+    success_msg: "{{ inventory_hostname }}: firmware {{ shelly_new_firmware }} installed."
+    quiet: false
+  vars:
+    shelly_new_firmware: "{{ (shelly_updated.result | default({})).ver | default(shelly_device_info.result.ver) }}"
+  when: shelly_update is changed and not ansible_check_mode
 
 - name: Restart the device for the new settings
   shelly_rpc:

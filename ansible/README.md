@@ -42,7 +42,7 @@ Contents:
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
 | `setup-grafana.yaml` | Syncs the data sources and folders from `configs/grafana.yaml` and the dashboards from `configs/grafana/dashboards/<folder uid>/<dashboard uid>.json` through Grafana's HTTP API, and deletes the ones Grafana holds beyond them (only on the host running the `monitoring` component) |
 | `onboard-shelly.yaml` | Role `shelly` (`onboard`): login, name and WLAN of a new or reset Shelly through its own access point, then switches the access point off ([Shelly devices](#shelly-devices)). Opens KeePass (`raspberry`) |
-| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, cloud, MQTT, access point off, stable firmware update) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
+| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, cloud, MQTT, Bluetooth, access point off, second WLAN, stable firmware update) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
 
 ## Hosts
 
@@ -151,6 +151,7 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench` | `GitHub/NodeRed` | fields `username` and `email` |
 | `raspberry` | `Shelly/admin` | password of the Shelly devices' user `admin` (`onboard-shelly.yaml`, `setup-shelly.yaml`) |
 | `raspberry` | `Shelly/WLAN` | user name: the SSID of the home WLAN, password: its password (`onboard-shelly.yaml`) |
+| `raspberry` | `Shelly/WLAN-Keller` | user name: SSID, password: a second WLAN for the devices whose `wifi_fallback` names it (`setup-shelly.yaml`) |
 | `ca` | `Domain/rootCA` | the root CA (`keepass_ca_database`): password, attachments `rootCA.pem` and `rootCA.key` |
 | `testbench`, `dungeon` | `OpenCloud/admin` | password: the initial password of OpenCloud's user `admin` (private-cloud) |
 | `testbench`, `dungeon` | `Paperless/secret key` | password: Paperless' Django secret key, a long random string (private-cloud) |
@@ -397,8 +398,10 @@ A new or reset device:
    ```
 
 A device set up with the Shelly app (Bluetooth) or one that is already in the WLAN skips steps 2 and 3:
-`setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed (the device restarts);
-`-e shelly_firmware_update=false` only reports it. The baseline values (time zone, NTP server, cloud, MQTT) are the
+`setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed and the run waits until the
+device runs it; `-e shelly_firmware_update=false` only reports it. A device whose entry has `wifi_fallback` (the
+title of a KeePass entry in the group `Shelly`) gets that WLAN as its second one (`sta1`); on the others, `sta1` is
+left alone. The baseline values (time zone, NTP server, cloud, MQTT, Bluetooth) are the
 `shelly_*` defaults in `roles/shelly/defaults/main.yaml`.
 
 ## Stack components
