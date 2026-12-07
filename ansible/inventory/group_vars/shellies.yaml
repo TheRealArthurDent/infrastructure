@@ -1,0 +1,28 @@
+---
+# Shelly devices (#89). They are reached over HTTP from the control node, so the plays run there
+# (connection: local) and must not become root on it.
+ansible_become: false
+
+# Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name)
+# wifi_fallback (title of the KeePass entry in the group Shelly with a second WLAN; user name: SSID) and
+# eco_mode (default: true).
+# The playbooks check the MAC before they change anything, so a mixed-up address never configures another device.
+# An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
+shelly_devices:
+  light-storeroom:
+    mac: C4D8D5422A50
+  light-bedroom:
+    mac: 34B7DA91A544
+  shutter-terrace:
+    mac: A0DD6C32BBA0
+  shutter-garden:
+    mac: C4D8D5418B5C
+  shutter-kitchen:
+    mac: C4D8D541A008
+  shutter-office:
+    mac: 78EE4CCEED28
+  shutter-bedroom:
+    mac: D48AFC768E7C
+  shelly-plug-testbench:
+    mac: 0892725D18B0
+    wifi_fallback: WLAN-Keller

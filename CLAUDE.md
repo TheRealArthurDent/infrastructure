@@ -27,9 +27,12 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 ## Layout
 
 - `ansible/` – Ansible: playbooks (`bootstrap.yaml`, `secrets.yaml`, `check-certificates.yaml`, `setup-pihole.yaml`,
-  `setup-grafana.yaml`, `update.yaml`), `roles/`, `tasks/` (Pi-hole and Grafana API helpers), `configs/pihole.yaml`,
-  `configs/grafana.yaml` and `configs/grafana/dashboards/`,
-  `inventory/` (`hosts.yaml`, `group_vars/all/`, `host_vars/`), `lookup_plugins/keepass.py`
+  `setup-grafana.yaml`, `update.yaml`, `onboard-shelly.yaml`, `setup-shelly.yaml`), `roles/`, `tasks/` (Pi-hole and
+  Grafana API helpers), `configs/pihole.yaml`, `configs/grafana.yaml` and `configs/grafana/dashboards/`,
+  `inventory/` (`hosts.yaml`, `group_vars/all/`, `group_vars/shellies.yaml`, `host_vars/`), `lookup_plugins/keepass.py`
+- Shelly devices (#89) are inventory hosts of the group `shellies`, configured only through their RPC API from the
+  control node by the role `shelly` (module `shelly_rpc` in its `library/`); never ssh hosts. Code that iterates
+  `groups['all']` for Pis must leave them out (`landing_page_other_hosts` does).
 - `ansible/roles/` – besides host roles (`ssh`, `base`, `docker`, `secrets`, `secrets_check`, `argon_fan`,
   `certificate_check`), the stack components `reverse_proxy`, `portainer`, `unbound`, `pihole`, `outbound`,
   `resticprofile`, `docker_socket_proxy` (the read-only Docker API for healthmonitor and Telegraf; only it and
@@ -55,7 +58,8 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 | `dungeon` (192.168.1.5, ssh port 1359, user `dragon`) | **Production** private cloud and backup target (the SSD at `/media/backup` holds the restic repositories of raspi, dungeon and testbench). Only the user runs anything against it; hand them the commands. |
 | `testbench` (192.168.1.7) | Test Pi for real integration runs, done by the user from the home network: propose the commands (`--check --diff`, real run, second run with `changed=0`). |
 
-Always pass `--limit <host>`. Before a real run, do `--check --diff` first.
+Always pass `--limit <host>` (the Shelly playbooks need none and then run against every device). Before a real run, do
+`--check --diff` first.
 
 A `PreToolUse` hook (`.claude/hooks/guard.py`, tests in `ansible/tests/unit/test_guard_hook.py`) blocks the risky
 actions for Claude: anything against raspi or dungeon, playbooks without `--limit` or with `all`, pushes to `main`,
@@ -70,7 +74,9 @@ host, named by the host variable `keepass_database` (`raspberry` by default, `du
 database of its own, `keepass_ca_database` (`ca`, #10), opened only by `check-certificates.yaml`; `setup-pihole.yaml`
 and `setup-grafana.yaml` read the public certificate from the local copy `local_root_ca_cert`.
 Only `secrets.yaml` (the `secrets` role: `.env` files, Compose secrets, restic key pairs, the Pi-hole and Grafana API
-passwords, `secrets/host_values.json`) and `check-certificates.yaml` open KeePass. `bootstrap.yaml`, `update.yaml`,
+passwords, `secrets/host_values.json`) and `check-certificates.yaml` open KeePass for a Pi; `onboard-shelly.yaml` and
+`setup-shelly.yaml` (#89) read the Shelly login and the WLAN from `raspberry` for the devices they configure.
+`bootstrap.yaml`, `update.yaml`,
 `setup-pihole.yaml` and `setup-grafana.yaml` must run without it, so they also run on a host without the databases:
 `bootstrap.yaml`'s `secrets_check` role checks every file in the `secrets` role's `vars/main.yaml` (owner, mode,
 not empty) and reads the host values back, and the two setup playbooks read their passwords from the host. A file

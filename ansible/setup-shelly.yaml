@@ -1,0 +1,22 @@
+---
+# Baseline of a Shelly in the home network (#89): name, login, time zone and NTP, cloud, MQTT, Bluetooth, access
+# point off, second WLAN, firmware update. Talks to the device's API from the control node and reads the login from
+# KeePass (raspberry), so run it with bin/with-keepass.
+# Unlike the Pi playbooks, it needs no --limit: without one it runs against every device of the group shellies,
+# with one against those selected. Each device checks its own MAC first.
+- name: Configure a Shelly via its RPC API
+  hosts: shellies
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  pre_tasks:
+    # Skipped when the credentials are given as extra vars
+    - name: Get the KeePass credentials
+      ansible.builtin.import_tasks: tasks/keepass_credentials.yaml
+      when: >-
+        shelly_admin_password is not defined
+        or (shelly_wifi_fallback_title | default('') | length > 0
+            and (shelly_wifi_fallback_ssid is not defined or shelly_wifi_fallback_password is not defined))
+  roles:
+    - shelly
