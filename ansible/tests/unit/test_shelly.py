@@ -396,6 +396,13 @@ def test_baseline_sets_only_what_differs(run, device):
     assert ("Shelly.Reboot", {}) not in device.set_calls()
 
 
+def test_the_module_uses_no_deprecated_api(run, device):
+    device.provision()
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert "DEPRECATION" not in result.stdout + result.stderr
+
+
 def test_baseline_twice_changes_nothing(run, device):
     device.provision(timezone=None)
     assert run("setup-shelly.yaml").returncode == 0

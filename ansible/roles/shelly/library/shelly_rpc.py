@@ -47,7 +47,7 @@ import re
 import secrets
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.six.moves.urllib.error import HTTPError, URLError
+from urllib.error import HTTPError, URLError
 from ansible.module_utils.urls import open_url
 
 READ_VERBS = ("Get", "List")
