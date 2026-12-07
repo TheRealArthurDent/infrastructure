@@ -382,12 +382,15 @@ A new or reset device:
    the device is at `192.168.33.1`). On WSL, connect Windows; WSL reaches the address through it.
 3. Onboard it: sets the login, the name and the WLAN, waits until the device has an address in the WLAN and shows it,
    then switches the access point off. If the device doesn't get into the WLAN, the access point stays on.
+
    ```sh
    bin/with-keepass ansible-playbook onboard-shelly.yaml --limit <device>
    ```
+
 4. Reconnect the control node to the home WLAN. In the Fritzbox (Home Network > Network > the device > edit), tick
    "Always assign this network device the same IPv4 address", by hand. Enter the address as `ansible_host`.
 5. Baseline, and a second run that must end with `changed=0`:
+
    ```sh
    bin/with-keepass ansible-playbook setup-shelly.yaml --limit <device> --check --diff
    bin/with-keepass ansible-playbook setup-shelly.yaml --limit <device>
