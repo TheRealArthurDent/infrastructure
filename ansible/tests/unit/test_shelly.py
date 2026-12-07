@@ -307,12 +307,22 @@ def test_refuses_to_run_without_limit(playbook):
 
 
 @pytest.mark.parametrize("playbook", ["onboard-shelly.yaml", "setup-shelly.yaml"])
-@pytest.mark.parametrize("limit", ["all", "shellies", f"{HOST},light-bedroom"])
-def test_refuses_a_limit_that_matches_several_hosts(playbook, limit):
-    result = subprocess.run(["ansible-playbook", playbook, "--limit", limit], cwd=ANSIBLE_DIR,
+def test_a_limit_may_select_several_devices(playbook):
+    # Unlike the Pi playbooks, these run against several devices at once, e.g. --limit shellies.
+    result = subprocess.run(["ansible-playbook", playbook, "--limit", "shellies", "--list-hosts"], cwd=ANSIBLE_DIR,
                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
-    assert result.returncode != 0
-    assert "Run with --limit <one host>" in result.stdout
+    assert result.returncode == 0, output(result)
+    assert "Require --limit to select exactly one host" not in result.stdout
+    last_play = result.stdout.split("play #")[-1]
+    assert "hosts (8)" in last_play
+
+
+def test_baseline_runs_against_several_devices(run, device):
+    device.provision(timezone=None)
+    result = run("setup-shelly.yaml", limit=f"{HOST},light-bedroom")
+    assert result.returncode == 0, output(result)
+    for host in (HOST, "light-bedroom"):
+        assert re.search(rf"{host}\s+: ok=\d+\s+changed=\d+\s+unreachable=0\s+failed=0", result.stdout), host
 
 
 @pytest.mark.parametrize("playbook", ["onboard-shelly.yaml", "setup-shelly.yaml"])

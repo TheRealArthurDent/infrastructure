@@ -10,24 +10,11 @@
         quiet: true
       tags: always
 
-# With --limit, the play above matches no host and is skipped. This one stops a limit that selects several hosts
-# (all, *, a list or a group), so a run never reaches production by accident. assert needs no connection.
-- name: Require --limit to select exactly one host
-  hosts: all
-  gather_facts: false
-  any_errors_fatal: true
-  tasks:
-    - name: Ensure the run is limited to one host
-      ansible.builtin.assert:
-        that: ansible_play_hosts_all | length == 1
-        fail_msg: "Run with --limit <one host>"
-        quiet: true
-      tags: always
-
 # Onboarding of a new or reset Shelly (#89), from a machine connected to the device's access point (ShellyPlugMG3-...,
 # ShellyPlus2PM-..., address 192.168.33.1): sets login, name and WLAN and switches the access point off. Reads the
 # credentials from KeePass (raspberry), so run it with bin/with-keepass. Then reserve the address in the Fritzbox
 # and run setup-shelly.yaml.
+# Unlike the Pi playbooks, a limit may select several devices (--limit shellies): each checks its own MAC first.
 - name: Onboard a Shelly through its access point
   hosts: shellies
   connection: local
