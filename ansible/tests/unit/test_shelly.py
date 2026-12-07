@@ -423,19 +423,19 @@ def test_check_mode_changes_nothing_but_reports_it(run, device):
     assert changed(result) > 0
 
 
-def test_baseline_reports_an_available_firmware_update_without_installing_it(run, device):
+def test_baseline_only_reports_an_available_firmware_update_when_updates_are_off(run, device):
     device.provision()
     device.updates = {"stable": {"version": "1.6.0"}}
-    result = run("setup-shelly.yaml")
+    result = run("setup-shelly.yaml", "-e", "shelly_firmware_update=false")
     assert result.returncode == 0, output(result)
     assert "1.6.0" in result.stdout
     assert "Shelly.Update" not in [call[0] for call in device.set_calls()]
 
 
-def test_baseline_installs_the_firmware_update_when_asked(run, device):
+def test_baseline_installs_an_available_firmware_update(run, device):
     device.provision()
     device.updates = {"stable": {"version": "1.6.0"}}
-    result = run("setup-shelly.yaml", "-e", "shelly_firmware_update=true")
+    result = run("setup-shelly.yaml")
     assert result.returncode == 0, output(result)
     assert ("Shelly.Update", {"stage": "stable"}) in device.set_calls()
 

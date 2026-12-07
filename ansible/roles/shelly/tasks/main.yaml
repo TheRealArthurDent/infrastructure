@@ -67,7 +67,7 @@
     msg: >-
       {{ inventory_hostname }}: firmware {{ shelly_sys_status.result.available_updates.stable.version }} is
       available (installed: {{ shelly_device_info.result.ver }}).
-      {{ 'Installing it.' if shelly_firmware_update | bool else 'Install it with -e shelly_firmware_update=true.' }}
+      {{ 'Installing it.' if shelly_firmware_update | bool else 'Not installed (shelly_firmware_update is off).' }}
   when: shelly_sys_status.result.available_updates.stable is defined
 
 # Restarts the device, so it covers a restart the baseline asks for.

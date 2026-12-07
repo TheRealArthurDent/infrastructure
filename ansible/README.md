@@ -42,7 +42,7 @@ Contents:
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
 | `setup-grafana.yaml` | Syncs the data sources and folders from `configs/grafana.yaml` and the dashboards from `configs/grafana/dashboards/<folder uid>/<dashboard uid>.json` through Grafana's HTTP API, and deletes the ones Grafana holds beyond them (only on the host running the `monitoring` component) |
 | `onboard-shelly.yaml` | Role `shelly` (`onboard`): login, name and WLAN of a new or reset Shelly through its own access point, then switches the access point off ([Shelly devices](#shelly-devices)). Opens KeePass (`raspberry`) |
-| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, cloud, MQTT, access point off, firmware check) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
+| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, cloud, MQTT, access point off, stable firmware update) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
 
 ## Hosts
 
@@ -394,8 +394,8 @@ A new or reset device:
    ```
 
 A device set up with the Shelly app (Bluetooth) or one that is already in the WLAN skips steps 2 and 3:
-`setup-shelly.yaml` also sets a missing login. An available firmware update is reported; `-e
-shelly_firmware_update=true` installs it. The baseline values (time zone, NTP server, cloud, MQTT) are the
+`setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed (the device restarts);
+`-e shelly_firmware_update=false` only reports it. The baseline values (time zone, NTP server, cloud, MQTT) are the
 `shelly_*` defaults in `roles/shelly/defaults/main.yaml`.
 
 ## Stack components

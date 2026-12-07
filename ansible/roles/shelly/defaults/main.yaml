@@ -13,8 +13,8 @@ shelly_timezone: Europe/Berlin
 shelly_sntp_server: time.google.com
 shelly_cloud_enabled: false
 shelly_mqtt_enabled: false
-# Install an available stable firmware (-e shelly_firmware_update=true); otherwise it is only reported.
-shelly_firmware_update: false
+# Install an available stable firmware (restarts the device); with -e shelly_firmware_update=false it is only reported.
+shelly_firmware_update: true
 
 # How long onboard-shelly.yaml waits for the device to join the WLAN
 shelly_wifi_retries: 30

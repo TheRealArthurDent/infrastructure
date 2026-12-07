@@ -8,18 +8,18 @@ ansible_become: false
 # An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
 shelly_devices:
   light-storeroom:
-    mac: ""
+    mac: C4D8D5422A50
   light-bedroom:
-    mac: ""
-  shellyplus2pm-a0dd6c32bba0:
+    mac: 34B7DA91A544
+  shutter-terrace:
     mac: A0DD6C32BBA0
-  shellyplus2pm-c4d8d5418b5c:
+  shutter-garden:
     mac: C4D8D5418B5C
-  shellyplus2pm-c4d8d541a008:
+  shutter-kitchen:
     mac: C4D8D541A008
-  shellyplus2pm-78ee4cceed28:
+  shutter-office:
     mac: 78EE4CCEED28
-  shellyplus2pm-d48afc768e7c:
+  shutter-bedroom:
     mac: D48AFC768E7C
   shelly-plug-test:
     mac: ""
