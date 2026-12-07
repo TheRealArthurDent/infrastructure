@@ -12,8 +12,8 @@ shelly_wifi_fallback_title: "{{ (shelly_devices[inventory_hostname] | default({}
 # Baseline, the same for every device (setup-shelly.yaml). Home Assistant talks to the devices locally, so they
 # need neither the Shelly cloud nor MQTT.
 shelly_timezone: Europe/Berlin
-# Eco mode: lower power use in idle
-shelly_eco_mode: true
+# Eco mode (lower power use in idle): on unless the device's entry says eco_mode: false
+shelly_eco_mode: "{{ (shelly_devices[inventory_hostname] | default({})).eco_mode | default(true) }}"
 shelly_sntp_server: time.google.com
 shelly_cloud_enabled: false
 shelly_mqtt_enabled: false

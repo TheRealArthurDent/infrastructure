@@ -4,7 +4,8 @@
 ansible_become: false
 
 # Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name)
-# and wifi_fallback (title of the KeePass entry in the group Shelly with a second WLAN; user name: SSID).
+# wifi_fallback (title of the KeePass entry in the group Shelly with a second WLAN; user name: SSID) and
+# eco_mode (default: true).
 # The playbooks check the MAC before they change anything, so a mixed-up address never configures another device.
 # An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
 shelly_devices:

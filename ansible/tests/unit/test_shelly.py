@@ -534,6 +534,14 @@ def test_baseline_switches_eco_mode_on(run, device):
     assert device.config["sys"]["device"]["eco_mode"] is True
 
 
+def test_a_device_entry_can_switch_eco_mode_off(run, device):
+    device.provision()
+    devices = json.dumps({"shelly_devices": {HOST: {"mac": MAC, "eco_mode": False}}})
+    result = run("setup-shelly.yaml", "-e", devices)
+    assert result.returncode == 0, output(result)
+    assert device.config["sys"]["device"]["eco_mode"] is False
+
+
 def test_baseline_twice_changes_nothing(run, device):
     device.provision(timezone=None)
     assert run("setup-shelly.yaml").returncode == 0
