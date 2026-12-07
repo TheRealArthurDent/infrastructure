@@ -139,7 +139,9 @@
     url: "{{ shelly_url }}"
     method: Shelly.Reboot
     password: "{{ shelly_admin_password }}"
+  # A setting of this run asks for it, or the device still waits for a restart from earlier (Sys.GetStatus)
   when:
     - shelly_update is skipped
-    - shelly_baseline.results | selectattr('result', 'defined') | map(attribute='result') | select('mapping')
-      | selectattr('restart_required') | list | length > 0
+    - shelly_sys_status.result.restart_required | default(false)
+      or shelly_baseline.results | selectattr('result', 'defined') | map(attribute='result') | select('mapping')
+         | selectattr('restart_required') | list | length > 0

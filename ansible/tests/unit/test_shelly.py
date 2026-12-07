@@ -62,6 +62,7 @@ class FakeShelly:
         self.version = "1.5.0"
         # Calls until a started firmware update has been installed (None: no update running, -1: it never finishes)
         self.update_countdown = None
+        self.restart_required = False
         self.calls = []
 
     def set_calls(self):
@@ -99,7 +100,7 @@ class FakeShelly:
         if method == "Shelly.GetConfig":
             return copy.deepcopy(self.config)
         if method == "Sys.GetStatus":
-            return {"mac": MAC, "restart_required": False, "available_updates": self.updates}
+            return {"mac": MAC, "restart_required": self.restart_required, "available_updates": self.updates}
         if method == "WiFi.GetStatus":
             connected = self.config["wifi"]["sta"]["enable"] and self.wifi_password == WIFI_PASSWORD
             return {"sta_ip": "192.168.1.150" if connected else None,
@@ -112,6 +113,7 @@ class FakeShelly:
             self.ha1 = params["ha1"]
             return None
         if method == "Shelly.Reboot":
+            self.restart_required = False
             return None
         if method == "Shelly.Update":
             # Returns at once; the device downloads, installs and restarts in the background.
@@ -130,7 +132,9 @@ class FakeShelly:
             if unknown:
                 raise ValueError(f"unknown keys {unknown}")
             self._merge(self.config[component], update)
-            return {"restart_required": component in ("mqtt", "ble")}
+            restart = component in ("mqtt", "ble")
+            self.restart_required = self.restart_required or restart
+            return {"restart_required": restart}
         raise ValueError(f"unknown method {method}")
 
     def _unknown_keys(self, current, update, prefix=""):
@@ -443,6 +447,17 @@ def test_baseline_switches_bluetooth_off(run, device):
     assert result.returncode == 0, output(result)
     assert device.config["ble"]["rpc"]["enable"] is False
     assert ("Shelly.Reboot", {}) in device.set_calls()
+
+
+def test_baseline_restarts_a_device_that_still_waits_for_a_restart(run, device):
+    # A setting from an earlier run that wasn't followed by a restart: nothing to set now, but the device says so.
+    device.provision()
+    device.config["cloud"]["enable"] = False
+    device.restart_required = True
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.set_calls() == [("Shelly.Reboot", {})]
+    assert device.restart_required is False
 
 
 def test_baseline_switches_bluetooth_off_on_firmware_before_2(run, device):
