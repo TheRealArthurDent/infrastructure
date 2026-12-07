@@ -397,7 +397,7 @@ A new or reset device:
    bin/with-keepass ansible-playbook setup-shelly.yaml --limit <device>
    ```
 
-   `--limit` may select several devices, e.g. `--limit shellies` for all of them.
+   Without `--limit`, both playbooks run against every device of the group `shellies`.
 
 A device set up with the Shelly app (Bluetooth) or one that is already in the WLAN skips steps 2 and 3:
 `setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed and the run waits

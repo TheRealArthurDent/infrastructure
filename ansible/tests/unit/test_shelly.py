@@ -299,11 +299,14 @@ def test_shellies_never_become_root_on_the_control_node():
 
 
 @pytest.mark.parametrize("playbook", ["onboard-shelly.yaml", "setup-shelly.yaml"])
-def test_refuses_to_run_without_limit(playbook):
-    result = subprocess.run(["ansible-playbook", playbook], cwd=ANSIBLE_DIR, stdin=subprocess.DEVNULL,
-                            capture_output=True, text=True, timeout=120)
-    assert result.returncode != 0
-    assert "Run with --limit <host>" in result.stdout
+def test_runs_without_limit_against_every_device(playbook):
+    # Unlike the Pi playbooks, these need no --limit: they only reach the devices of the shellies group.
+    result = subprocess.run(["ansible-playbook", playbook, "--list-hosts"], cwd=ANSIBLE_DIR,
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, output(result)
+    assert "Require --limit" not in result.stdout
+    assert "play #2" not in result.stdout
+    assert "hosts (8)" in result.stdout
 
 
 @pytest.mark.parametrize("playbook", ["onboard-shelly.yaml", "setup-shelly.yaml"])

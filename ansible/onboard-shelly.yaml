@@ -1,20 +1,10 @@
 ---
-- name: Require --limit
-  hosts: localhost
-  gather_facts: false
-  tasks:
-    - name: Ensure the run is limited to explicit hosts
-      ansible.builtin.assert:
-        that: ansible_limit is defined
-        fail_msg: "Run with --limit <host>"
-        quiet: true
-      tags: always
-
 # Onboarding of a new or reset Shelly (#89), from a machine connected to the device's access point (ShellyPlugMG3-...,
 # ShellyPlus2PM-..., address 192.168.33.1): sets login, name and WLAN and switches the access point off. Reads the
 # credentials from KeePass (raspberry), so run it with bin/with-keepass. Then reserve the address in the Fritzbox
 # and run setup-shelly.yaml.
-# Unlike the Pi playbooks, a limit may select several devices (--limit shellies): each checks its own MAC first.
+# Unlike the Pi playbooks, it needs no --limit: without one it runs against every device of the group shellies,
+# with one against those selected. Each device checks its own MAC first.
 - name: Onboard a Shelly through its access point
   hosts: shellies
   connection: local

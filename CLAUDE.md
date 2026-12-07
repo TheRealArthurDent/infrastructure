@@ -58,7 +58,8 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 | `dungeon` (192.168.1.5, ssh port 1359, user `dragon`) | **Production** private cloud and backup target (the SSD at `/media/backup` holds the restic repositories of raspi, dungeon and testbench). Only the user runs anything against it; hand them the commands. |
 | `testbench` (192.168.1.7) | Test Pi for real integration runs, done by the user from the home network: propose the commands (`--check --diff`, real run, second run with `changed=0`). |
 
-Always pass `--limit <host>`. Before a real run, do `--check --diff` first.
+Always pass `--limit <host>` (the Shelly playbooks need none and then run against every device). Before a real run, do
+`--check --diff` first.
 
 A `PreToolUse` hook (`.claude/hooks/guard.py`, tests in `ansible/tests/unit/test_guard_hook.py`) blocks the risky
 actions for Claude: anything against raspi or dungeon, playbooks without `--limit` or with `all`, pushes to `main`,

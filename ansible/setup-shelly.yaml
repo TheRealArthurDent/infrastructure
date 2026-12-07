@@ -1,19 +1,9 @@
 ---
-- name: Require --limit
-  hosts: localhost
-  gather_facts: false
-  tasks:
-    - name: Ensure the run is limited to explicit hosts
-      ansible.builtin.assert:
-        that: ansible_limit is defined
-        fail_msg: "Run with --limit <host>"
-        quiet: true
-      tags: always
-
 # Baseline of a Shelly in the home network (#89): name, login, time zone and NTP, cloud, MQTT, Bluetooth, access
 # point off, second WLAN, firmware update. Talks to the device's API from the control node and reads the login from
 # KeePass (raspberry), so run it with bin/with-keepass.
-# Unlike the Pi playbooks, a limit may select several devices (--limit shellies): each checks its own MAC first.
+# Unlike the Pi playbooks, it needs no --limit: without one it runs against every device of the group shellies,
+# with one against those selected. Each device checks its own MAC first.
 - name: Configure a Shelly via its RPC API
   hosts: shellies
   connection: local
