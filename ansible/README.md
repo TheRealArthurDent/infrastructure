@@ -42,7 +42,7 @@ Contents:
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
 | `setup-grafana.yaml` | Syncs the data sources and folders from `configs/grafana.yaml` and the dashboards from `configs/grafana/dashboards/<folder uid>/<dashboard uid>.json` through Grafana's HTTP API, and deletes the ones Grafana holds beyond them (only on the host running the `monitoring` component) |
 | `onboard-shelly.yaml` | Role `shelly` (`onboard`): login, name and WLAN of a new or reset Shelly through its own access point, then switches the access point off ([Shelly devices](#shelly-devices)). Opens KeePass (`raspberry`) |
-| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, cloud, MQTT, Bluetooth, access point off, second WLAN, stable firmware update) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
+| `setup-shelly.yaml` | Role `shelly`: baseline of a Shelly in the home network (name, login, time zone, NTP, eco mode, cloud, MQTT, Bluetooth, access point off, second WLAN, stable firmware update) through its RPC API, setting only what differs. Opens KeePass (`raspberry`) |
 
 ## Hosts
 
@@ -403,7 +403,7 @@ A device set up with the Shelly app (Bluetooth) or one that is already in the WL
 `setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed and the run waits
 until the device runs it; `-e shelly_firmware_update=false` only reports it. A device whose entry has
 `wifi_fallback` (the title of a KeePass entry in the group `Shelly`) gets that WLAN as its second one (`sta1`); on
-the others, `sta1` is left alone. The baseline values (time zone, NTP server, cloud, MQTT, Bluetooth) are the
+the others, `sta1` is left alone. The baseline values (time zone, NTP server, eco mode, cloud, MQTT, Bluetooth) are the
 `shelly_*` defaults in `roles/shelly/defaults/main.yaml`.
 
 ## Stack components

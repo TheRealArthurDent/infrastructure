@@ -39,7 +39,7 @@ def sha256(text):
 
 def factory_config():
     return {
-        "sys": {"device": {"name": None, "mac": MAC, "fw_id": "x", "discoverable": True},
+        "sys": {"device": {"name": None, "mac": MAC, "fw_id": "x", "discoverable": True, "eco_mode": False},
                 "location": {"tz": None, "lat": None, "lon": None},
                 "sntp": {"server": "time.google.com"}, "cfg_rev": 0},
         "cloud": {"enable": True, "server": "iot.shelly.cloud:6012/jrpc"},
@@ -72,6 +72,7 @@ class FakeShelly:
         """A device as onboard-shelly.yaml leaves it, plus the given time zone."""
         self.ha1 = sha256(f"admin:{DEVICE_ID}:{PASSWORD}")
         self.config["sys"]["device"]["name"] = HOST
+        self.config["sys"]["device"]["eco_mode"] = True
         self.config["sys"]["location"]["tz"] = timezone
         self.config["wifi"]["sta"].update({"ssid": WIFI_SSID, "enable": True})
         self.wifi_password = WIFI_PASSWORD
@@ -430,6 +431,7 @@ def test_baseline_reconciles_the_settings(run, device):
     assert config["sys"]["device"]["name"] == HOST
     assert config["sys"]["location"]["tz"] == "Europe/Berlin"
     assert config["sys"]["sntp"]["server"] == "time.google.com"
+    assert config["sys"]["device"]["eco_mode"] is True
     assert config["cloud"]["enable"] is False
     assert config["mqtt"]["enable"] is False
     assert config["wifi"]["ap"]["enable"] is False
@@ -522,6 +524,14 @@ def test_the_second_wlan_comes_from_keepass(run, device, keepass):
 
 def test_the_test_plug_has_the_cellar_wlan_as_its_second():
     assert shelly_vars()["shelly_devices"][HOST]["wifi_fallback"] == "WLAN-Keller"
+
+
+def test_baseline_switches_eco_mode_on(run, device):
+    device.provision()
+    device.config["sys"]["device"]["eco_mode"] = False
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["sys"]["device"]["eco_mode"] is True
 
 
 def test_baseline_twice_changes_nothing(run, device):

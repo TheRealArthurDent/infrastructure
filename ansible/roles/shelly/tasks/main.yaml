@@ -32,6 +32,7 @@
       config:
         device:
           name: "{{ shelly_name }}"
+          eco_mode: "{{ shelly_eco_mode | bool }}"
         location:
           tz: "{{ shelly_timezone }}"
         sntp:
