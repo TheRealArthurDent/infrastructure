@@ -48,7 +48,7 @@ def factory_config():
                  "sta": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"},
                  "sta1": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"}},
         "ble": {"rpc": {"enable": True}, "observer": {"enable": False}},
-        "switch:0": {"id": 0, "name": None},
+        "switch:0": {"id": 0, "name": None, "initial_state": "match_input"},
     }
 
 
@@ -63,16 +63,31 @@ class FakeShelly:
         # Calls until a started firmware update has been installed (None: no update running, -1: it never finishes)
         self.update_countdown = None
         self.restart_required = False
+        # Multi-profile devices (Plus 2PM): "switch" or "cover"; None for a device without profiles
+        self.profile = None
+        self.reboot_countdown = 0
         self.calls = []
 
     def set_calls(self):
         return [call for call in self.calls if call[0] not in READ_METHODS]
+
+    def set_profile(self, name):
+        """switch: two switch components; cover: one cover component (webhooks and schedules are dropped)."""
+        self.profile = name
+        for key in [key for key in self.config if key.startswith(("switch:", "cover:"))]:
+            del self.config[key]
+        if name == "switch":
+            for i in (0, 1):
+                self.config[f"switch:{i}"] = {"id": i, "name": None, "initial_state": "restore_last"}
+        else:
+            self.config["cover:0"] = {"id": 0, "name": None, "initial_state": "stopped"}
 
     def provision(self, timezone="Europe/Berlin"):
         """A device as onboard-shelly.yaml leaves it, plus the given time zone."""
         self.ha1 = sha256(f"admin:{DEVICE_ID}:{PASSWORD}")
         self.config["sys"]["device"]["name"] = HOST
         self.config["sys"]["device"]["eco_mode"] = True
+        self.config["switch:0"]["initial_state"] = "restore_last"
         self.config["sys"]["location"]["tz"] = timezone
         self.config["wifi"]["sta"].update({"ssid": WIFI_SSID, "enable": True})
         self.wifi_password = WIFI_PASSWORD
@@ -80,7 +95,10 @@ class FakeShelly:
         self.config["ble"]["rpc"]["enable"] = False
 
     def busy(self):
-        """While a firmware update runs, the device doesn't answer (download, restart)."""
+        """While a firmware update runs or the device restarts, it doesn't answer."""
+        if self.reboot_countdown > 0:
+            self.reboot_countdown -= 1
+            return True
         if self.update_countdown is None or self.update_countdown < 0:
             return False
         if self.update_countdown == 0:
@@ -97,7 +115,8 @@ class FakeShelly:
         if method == "Shelly.GetDeviceInfo":
             return {"name": self.config["sys"]["device"]["name"], "id": DEVICE_ID, "mac": MAC,
                     "model": "S3PL-20112EU", "gen": 3, "fw_id": "x", "ver": self.version, "app": "PlugMG3",
-                    "auth_en": self.ha1 is not None, "auth_domain": DEVICE_ID if self.ha1 else None}
+                    "auth_en": self.ha1 is not None, "auth_domain": DEVICE_ID if self.ha1 else None,
+                    **({"profile": self.profile} if self.profile else {})}
         if method == "Shelly.GetConfig":
             return copy.deepcopy(self.config)
         if method == "Sys.GetStatus":
@@ -113,6 +132,21 @@ class FakeShelly:
             assert params["user"] == "admin" and params["realm"] == DEVICE_ID
             self.ha1 = params["ha1"]
             return None
+        if method == "Shelly.SetProfile":
+            if self.profile is None:
+                raise ValueError("Method Shelly.SetProfile not found")
+            was = self.profile
+            if params["name"] != was:
+                self.set_profile(params["name"])
+                self.reboot_countdown = 2
+            return {"profile_was": was}
+        if method == "Switch.SetConfig":
+            key = f"switch:{params['id']}"
+            unknown = self._unknown_keys(self.config[key], params["config"])
+            if unknown:
+                raise ValueError(f"unknown keys {unknown}")
+            self._merge(self.config[key], params["config"])
+            return {"restart_required": False}
         if method == "Shelly.Reboot":
             self.restart_required = False
             return None
@@ -219,7 +253,8 @@ def run(device, tmp_path):
         extra_vars = tmp_path / "extra_vars.yaml"
         values = {"shelly_url": url, "shelly_onboard_url": url, "shelly_mac": mac,
                   "shelly_wifi_retries": 2, "shelly_wifi_delay": 0,
-                  "shelly_update_retries": 4, "shelly_update_delay": 0}
+                  "shelly_update_retries": 4, "shelly_update_delay": 0,
+                  "shelly_restart_retries": 4, "shelly_restart_delay": 0}
         env = {**os.environ, "ANSIBLE_TIMEOUT": "3"}
         if keepass:
             values["local_keepass_databases"] = {"raspberry": {"db": str(keepass), "key": ""}}
@@ -232,7 +267,8 @@ def run(device, tmp_path):
             if fallback:
                 secrets.update({"shelly_wifi_fallback_ssid": FALLBACK_SSID,
                                 "shelly_wifi_fallback_password": FALLBACK_PASSWORD})
-        # The test plug has a second WLAN in the inventory; the tests switch it on only where they need it.
+        # The test plug's entry in the inventory has more settings; the tests add them only where they need them.
+        values["shelly_devices"] = {HOST: {"mac": mac}}
         values["shelly_wifi_fallback_title"] = "WLAN-Keller" if fallback else ""
         extra_vars.write_text(json.dumps(values)[:-1] + "".join(
             f", {name}: !unsafe {json.dumps(value)}" for name, value in secrets.items()) + "}")
@@ -289,6 +325,11 @@ def test_device_macs_are_upper_case_hex_or_empty():
     for name, device in shelly_vars()["shelly_devices"].items():
         mac = device.get("mac") or ""
         assert mac == "" or re.fullmatch(r"[0-9A-F]{12}", mac), name
+
+
+def test_device_settings_are_in_alphabetical_order():
+    for name, device in shelly_vars()["shelly_devices"].items():
+        assert list(device) == sorted(device), name
 
 
 def test_shellies_never_become_root_on_the_control_node():
@@ -540,6 +581,79 @@ def test_a_device_entry_can_switch_eco_mode_off(run, device):
     result = run("setup-shelly.yaml", "-e", devices)
     assert result.returncode == 0, output(result)
     assert device.config["sys"]["device"]["eco_mode"] is False
+
+
+@pytest.mark.parametrize("state", ["on", "off", True])
+def test_a_device_entry_sets_the_state_after_power_on(run, device, state):
+    # YAML reads an unquoted on as true: that means "on", too.
+    device.provision()
+    devices = json.dumps({"shelly_devices": {HOST: {"mac": MAC, "initial_state": state}}})
+    result = run("setup-shelly.yaml", "-e", devices)
+    assert result.returncode == 0, output(result)
+    assert device.config["switch:0"]["initial_state"] == ("on" if state is True else state)
+    device.calls.clear()
+    assert run("setup-shelly.yaml", "-e", devices).returncode == 0
+    assert device.set_calls() == []
+
+
+def test_without_an_entry_the_switch_restores_its_last_state_after_power_on(run, device):
+    device.provision()
+    device.config["switch:0"]["initial_state"] = "match_input"
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["switch:0"]["initial_state"] == "restore_last"
+
+
+def test_a_device_without_a_switch_ignores_the_state_after_power_on(run, device):
+    # A Plus 2PM in cover mode has cover:0 instead of switch:0
+    device.provision()
+    del device.config["switch:0"]
+    devices = json.dumps({"shelly_devices": {HOST: {"mac": MAC, "initial_state": "on"}}})
+    result = run("setup-shelly.yaml", "-e", devices)
+    assert result.returncode == 0, output(result)
+    assert "Switch.SetConfig" not in [call[0] for call in device.set_calls()]
+
+
+def test_the_testbench_plug_restores_its_last_state_after_a_power_cut():
+    assert "initial_state" not in shelly_vars()["shelly_devices"][HOST]
+
+
+def test_a_device_entry_switches_a_two_relay_device_to_cover(run, device):
+    device.provision()
+    device.set_profile("switch")
+    devices = json.dumps({"shelly_devices": {HOST: {"mac": MAC, "profile": "cover"}}})
+    result = run("setup-shelly.yaml", "-e", devices)
+    assert result.returncode == 0, output(result)
+    assert device.profile == "cover"
+    assert ("Shelly.SetProfile", {"name": "cover"}) in device.set_calls()
+    # The device restarts with its new components; the run goes on with them (no switch:0 for initial_state)
+    assert "Switch.SetConfig" not in [call[0] for call in device.set_calls()]
+    device.calls.clear()
+    assert run("setup-shelly.yaml", "-e", devices).returncode == 0
+    assert device.set_calls() == []
+
+
+def test_a_two_relay_device_defaults_to_switch(run, device):
+    device.provision()
+    device.set_profile("cover")
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.profile == "switch"
+
+
+def test_a_device_without_profiles_gets_none(run, device):
+    device.provision()
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert "Shelly.SetProfile" not in [call[0] for call in device.set_calls()]
+
+
+def test_the_shutters_are_covers():
+    devices = shelly_vars()["shelly_devices"]
+    shutters = [name for name in devices if name.startswith("shutter-")]
+    assert shutters
+    for name in shutters:
+        assert devices[name]["profile"] == "cover", name
 
 
 def test_baseline_twice_changes_nothing(run, device):

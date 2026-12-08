@@ -403,8 +403,11 @@ A device set up with the Shelly app (Bluetooth) or one that is already in the WL
 `setup-shelly.yaml` also sets a missing login. An available stable firmware update is installed and the run waits
 until the device runs it; `-e shelly_firmware_update=false` only reports it. A device whose entry has
 `wifi_fallback` (the title of a KeePass entry in the group `Shelly`) gets that WLAN as its second one (`sta1`); on
-the others, `sta1` is left alone. The baseline values (time zone, NTP server, eco mode, cloud, MQTT, Bluetooth) are the
-`shelly_*` defaults in `roles/shelly/defaults/main.yaml`.
+the others, `sta1` is left alone. After power on, a switch restores its last state; `initial_state` in the entry
+sets another one (e.g. `"on"`). The baseline values (time zone, NTP server, eco mode, cloud, MQTT, Bluetooth) are the
+`shelly_*` defaults in `roles/shelly/defaults/main.yaml`; per device, `eco_mode: false` switches eco mode off.
+A two-relay device (Plus 2PM) runs the profile of its entry, `switch` (default) or `cover` for a shutter; a change
+restarts the device and drops its webhooks and schedules.
 
 ## Stack components
 
