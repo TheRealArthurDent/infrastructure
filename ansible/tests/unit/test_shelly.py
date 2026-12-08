@@ -73,6 +73,7 @@ class FakeShelly:
         self.ha1 = sha256(f"admin:{DEVICE_ID}:{PASSWORD}")
         self.config["sys"]["device"]["name"] = HOST
         self.config["sys"]["device"]["eco_mode"] = True
+        self.config["switch:0"]["initial_state"] = "restore_last"
         self.config["sys"]["location"]["tz"] = timezone
         self.config["wifi"]["sta"].update({"ssid": WIFI_SSID, "enable": True})
         self.wifi_password = WIFI_PASSWORD
@@ -550,7 +551,7 @@ def test_a_device_entry_can_switch_eco_mode_off(run, device):
     assert device.config["sys"]["device"]["eco_mode"] is False
 
 
-@pytest.mark.parametrize("state", ["on", "restore_last", True])
+@pytest.mark.parametrize("state", ["on", "off", True])
 def test_a_device_entry_sets_the_state_after_power_on(run, device, state):
     # YAML reads an unquoted on as true: that means "on", too.
     device.provision()
@@ -563,11 +564,12 @@ def test_a_device_entry_sets_the_state_after_power_on(run, device, state):
     assert device.set_calls() == []
 
 
-def test_without_an_entry_the_state_after_power_on_is_left_alone(run, device):
+def test_without_an_entry_the_switch_restores_its_last_state_after_power_on(run, device):
     device.provision()
+    device.config["switch:0"]["initial_state"] = "match_input"
     result = run("setup-shelly.yaml")
     assert result.returncode == 0, output(result)
-    assert device.config["switch:0"]["initial_state"] == "match_input"
+    assert device.config["switch:0"]["initial_state"] == "restore_last"
 
 
 def test_a_device_without_a_switch_ignores_the_state_after_power_on(run, device):
