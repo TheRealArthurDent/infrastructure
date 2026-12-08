@@ -15,20 +15,20 @@ shelly_devices:
   light-bedroom:
     mac: 34B7DA91A544
   shutter-terrace:
-    profile: cover
     mac: A0DD6C32BBA0
+    profile: cover
   shutter-garden:
-    profile: cover
     mac: C4D8D5418B5C
+    profile: cover
   shutter-kitchen:
-    profile: cover
     mac: C4D8D541A008
+    profile: cover
   shutter-office:
-    profile: cover
     mac: 78EE4CCEED28
-  shutter-bedroom:
     profile: cover
+  shutter-bedroom:
     mac: D48AFC768E7C
+    profile: cover
   shelly-plug-testbench:
     # testbench starts again after a power cut
     initial_state: "on"

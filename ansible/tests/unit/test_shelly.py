@@ -327,6 +327,11 @@ def test_device_macs_are_upper_case_hex_or_empty():
         assert mac == "" or re.fullmatch(r"[0-9A-F]{12}", mac), name
 
 
+def test_device_settings_are_in_alphabetical_order():
+    for name, device in shelly_vars()["shelly_devices"].items():
+        assert list(device) == sorted(device), name
+
+
 def test_shellies_never_become_root_on_the_control_node():
     # The plays run on the control node (connection local): become would ask for its sudo password.
     assert shelly_vars()["ansible_become"] is False
