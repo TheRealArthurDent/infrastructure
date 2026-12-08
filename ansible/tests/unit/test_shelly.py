@@ -614,8 +614,8 @@ def test_a_device_without_a_switch_ignores_the_state_after_power_on(run, device)
     assert "Switch.SetConfig" not in [call[0] for call in device.set_calls()]
 
 
-def test_the_testbench_plug_switches_on_after_a_power_cut():
-    assert shelly_vars()["shelly_devices"][HOST]["initial_state"] == "on"
+def test_the_testbench_plug_restores_its_last_state_after_a_power_cut():
+    assert "initial_state" not in shelly_vars()["shelly_devices"][HOST]
 
 
 def test_a_device_entry_switches_a_two_relay_device_to_cover(run, device):
