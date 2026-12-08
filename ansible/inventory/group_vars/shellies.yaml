@@ -6,7 +6,7 @@ ansible_become: false
 # Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name)
 # wifi_fallback (title of the KeePass entry in the group Shelly with a second WLAN; user name: SSID) and
 # eco_mode (default: true) and initial_state (state of the switch after power on: "on", "off", "restore_last",
-# "match_input"; default: "restore_last").
+# "match_input"; default: "restore_last") and profile (two-relay devices: switch or cover; default: switch).
 # The playbooks check the MAC before they change anything, so a mixed-up address never configures another device.
 # An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
 shelly_devices:
@@ -15,14 +15,19 @@ shelly_devices:
   light-bedroom:
     mac: 34B7DA91A544
   shutter-terrace:
+    profile: cover
     mac: A0DD6C32BBA0
   shutter-garden:
+    profile: cover
     mac: C4D8D5418B5C
   shutter-kitchen:
+    profile: cover
     mac: C4D8D541A008
   shutter-office:
+    profile: cover
     mac: 78EE4CCEED28
   shutter-bedroom:
+    profile: cover
     mac: D48AFC768E7C
   shelly-plug-testbench:
     # testbench starts again after a power cut

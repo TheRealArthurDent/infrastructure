@@ -17,6 +17,12 @@ shelly_timezone: Europe/Berlin
 shelly_initial_state: >-
   {%- set state = (shelly_devices[inventory_hostname] | default({})).initial_state | default('restore_last') -%}
   {{ ('on' if state else 'off') if state is boolean else state }}
+# Profile of a two-relay device (Plus 2PM): switch (two relays) or cover (shutter), from the device's entry;
+# devices without profiles ignore it
+shelly_profile: "{{ (shelly_devices[inventory_hostname] | default({})).profile | default('switch') }}"
+# How long setup-shelly.yaml waits for the device to come back after a profile change
+shelly_restart_retries: 30
+shelly_restart_delay: 2
 # Eco mode (lower power use in idle): on unless the device's entry says eco_mode: false
 shelly_eco_mode: "{{ (shelly_devices[inventory_hostname] | default({})).eco_mode | default(true) }}"
 shelly_sntp_server: time.google.com

@@ -19,6 +19,44 @@
   vars:
     shelly_device_url: "{{ shelly_url }}"
 
+# Only multi-profile devices (Plus 2PM) report a profile. A change restarts the device, swaps its components
+# (switch:0/1 or cover:0) and drops its webhooks and schedules.
+- name: Ensure the device runs its profile
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Shelly.SetProfile
+    params:
+      name: "{{ shelly_profile }}"
+    password: "{{ shelly_admin_password }}"
+  register: shelly_profile_change
+  when:
+    - shelly_device_info.result.profile is defined
+    - shelly_device_info.result.profile != shelly_profile
+
+- name: Wait for the device to restart with its profile
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Shelly.GetDeviceInfo
+    password: "{{ shelly_admin_password }}"
+  register: shelly_profile_info
+  until: shelly_profile_info.result is defined and shelly_profile_info.result.profile == shelly_profile
+  retries: "{{ shelly_restart_retries }}"
+  delay: "{{ shelly_restart_delay }}"
+  when: shelly_profile_change is changed and not ansible_check_mode
+
+- name: Read the device config of the new profile
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Shelly.GetConfig
+    password: "{{ shelly_admin_password }}"
+  register: shelly_profile_config
+  when: shelly_profile_change is changed and not ansible_check_mode
+
+- name: Use the device config of the new profile
+  ansible.builtin.set_fact:
+    shelly_config: "{{ shelly_profile_config }}"
+  when: shelly_profile_change is changed and not ansible_check_mode
+
 - name: Ensure the baseline is set
   shelly_rpc:
     url: "{{ shelly_url }}"

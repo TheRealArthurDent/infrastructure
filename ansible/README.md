@@ -406,6 +406,8 @@ until the device runs it; `-e shelly_firmware_update=false` only reports it. A d
 the others, `sta1` is left alone. After power on, a switch restores its last state; `initial_state` in the entry
 sets another one (e.g. `"on"`). The baseline values (time zone, NTP server, eco mode, cloud, MQTT, Bluetooth) are the
 `shelly_*` defaults in `roles/shelly/defaults/main.yaml`; per device, `eco_mode: false` switches eco mode off.
+A two-relay device (Plus 2PM) runs the profile of its entry, `switch` (default) or `cover` for a shutter; a change
+restarts the device and drops its webhooks and schedules.
 
 ## Stack components
 
