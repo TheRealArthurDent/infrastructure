@@ -48,7 +48,7 @@ def factory_config():
                  "sta": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"},
                  "sta1": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"}},
         "ble": {"rpc": {"enable": True}, "observer": {"enable": False}},
-        "switch:0": {"id": 0, "name": None},
+        "switch:0": {"id": 0, "name": None, "initial_state": "match_input"},
     }
 
 
@@ -113,6 +113,13 @@ class FakeShelly:
             assert params["user"] == "admin" and params["realm"] == DEVICE_ID
             self.ha1 = params["ha1"]
             return None
+        if method == "Switch.SetConfig":
+            key = f"switch:{params['id']}"
+            unknown = self._unknown_keys(self.config[key], params["config"])
+            if unknown:
+                raise ValueError(f"unknown keys {unknown}")
+            self._merge(self.config[key], params["config"])
+            return {"restart_required": False}
         if method == "Shelly.Reboot":
             self.restart_required = False
             return None
@@ -232,7 +239,8 @@ def run(device, tmp_path):
             if fallback:
                 secrets.update({"shelly_wifi_fallback_ssid": FALLBACK_SSID,
                                 "shelly_wifi_fallback_password": FALLBACK_PASSWORD})
-        # The test plug has a second WLAN in the inventory; the tests switch it on only where they need it.
+        # The test plug's entry in the inventory has more settings; the tests add them only where they need them.
+        values["shelly_devices"] = {HOST: {"mac": mac}}
         values["shelly_wifi_fallback_title"] = "WLAN-Keller" if fallback else ""
         extra_vars.write_text(json.dumps(values)[:-1] + "".join(
             f", {name}: !unsafe {json.dumps(value)}" for name, value in secrets.items()) + "}")
@@ -540,6 +548,40 @@ def test_a_device_entry_can_switch_eco_mode_off(run, device):
     result = run("setup-shelly.yaml", "-e", devices)
     assert result.returncode == 0, output(result)
     assert device.config["sys"]["device"]["eco_mode"] is False
+
+
+@pytest.mark.parametrize("state", ["on", "restore_last", True])
+def test_a_device_entry_sets_the_state_after_power_on(run, device, state):
+    # YAML reads an unquoted on as true: that means "on", too.
+    device.provision()
+    devices = json.dumps({"shelly_devices": {HOST: {"mac": MAC, "initial_state": state}}})
+    result = run("setup-shelly.yaml", "-e", devices)
+    assert result.returncode == 0, output(result)
+    assert device.config["switch:0"]["initial_state"] == ("on" if state is True else state)
+    device.calls.clear()
+    assert run("setup-shelly.yaml", "-e", devices).returncode == 0
+    assert device.set_calls() == []
+
+
+def test_without_an_entry_the_state_after_power_on_is_left_alone(run, device):
+    device.provision()
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["switch:0"]["initial_state"] == "match_input"
+
+
+def test_a_device_without_a_switch_ignores_the_state_after_power_on(run, device):
+    # A Plus 2PM in cover mode has cover:0 instead of switch:0
+    device.provision()
+    del device.config["switch:0"]
+    devices = json.dumps({"shelly_devices": {HOST: {"mac": MAC, "initial_state": "on"}}})
+    result = run("setup-shelly.yaml", "-e", devices)
+    assert result.returncode == 0, output(result)
+    assert "Switch.SetConfig" not in [call[0] for call in device.set_calls()]
+
+
+def test_the_testbench_plug_switches_on_after_a_power_cut():
+    assert shelly_vars()["shelly_devices"][HOST]["initial_state"] == "on"
 
 
 def test_baseline_twice_changes_nothing(run, device):

@@ -82,6 +82,21 @@
     - shelly_config.result.wifi.sta1.ssid != shelly_wifi_fallback_ssid or not shelly_config.result.wifi.sta1.enable
   no_log: true
 
+# Plus 2PMs in cover mode have no switch:0; the setting is skipped there.
+- name: Ensure the switch's state after power on is set
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: Switch.SetConfig
+    params:
+      id: 0
+      config:
+        initial_state: "{{ shelly_initial_state }}"
+    password: "{{ shelly_admin_password }}"
+  when:
+    - shelly_initial_state | length > 0
+    - "'switch:0' in shelly_config.result"
+    - shelly_config.result['switch:0'].initial_state != shelly_initial_state
+
 - name: Read the system status
   shelly_rpc:
     url: "{{ shelly_url }}"
