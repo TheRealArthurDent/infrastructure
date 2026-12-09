@@ -6,9 +6,6 @@ reverse_proxy_container: nginx
 # health endpoint always render; pihole and outbound also need their component in stack_components. opencloud
 # and paperless (private-cloud) aren't in the default: only hosts running them list them.
 reverse_proxy_vhosts:
-  - iobroker
-  - ui
-  - node-red
   - homeassistant
   - deconz
   - deconz-ui

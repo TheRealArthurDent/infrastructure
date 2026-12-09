@@ -75,7 +75,7 @@ def secrets_tasks(out):
 
 # KeePass entries the secrets role writes into .env files; the InfluxDB and VNC ones take fewer characters.
 GENERAL = ["pihole", "outbound", "webhook_id", "webhook_token", "restic", "grafana", "mosquitto",
-           "mosquitto_homeassistant", "github_user", "github_email", "opencloud", "ha_webhook_id",
+           "mosquitto_homeassistant", "opencloud", "ha_webhook_id",
            "ha_webhook_token"]
 SPECIAL = {"influx_admin": AWKWARD_INFLUXDB, "influx_read": AWKWARD_INFLUXDB, "influx_write": AWKWARD_INFLUXDB,
            "vnc": AWKWARD_VNC}
@@ -114,9 +114,6 @@ def make_kdbx(path, values):
           id=values["ha_webhook_id"], token=values["ha_webhook_token"])
     entry(group("Backup"), defaults["resticprofile_passphrase_title"], values["restic"])
     smart_home = group("smart-home")
-    iobroker = group("ioBroker", smart_home)
-    entry(iobroker, "States Redis", port="9000")
-    entry(iobroker, "Objects Redis", port="9001")
     influx = group("Influx DB", smart_home)
     entry(influx, "Influx admin", values["influx_admin"])
     entry(influx, "Influx read", values["influx_read"])
@@ -125,7 +122,6 @@ def make_kdbx(path, values):
     entry(smart_home, "mosquitto", values["mosquitto"])
     entry(smart_home, "mosquitto homeassistant", values["mosquitto_homeassistant"])
     entry(group("deconz - Phoscon-GW", smart_home), "Deconz VNC", values["vnc"])
-    entry(group("GitHub"), "NodeRed", username=values["github_user"], email=values["github_email"])
     entry(group("OpenCloud"), defaults["opencloud_admin_title"], values["opencloud"])
     kp.save()
 
@@ -176,19 +172,15 @@ def test_awkward_keepass_values_reach_compose_unchanged(tmp_path, offset):
 
     expected = {
         "smart-home_.env": {
-            "IOBROKER_STATES_REDIS_PORT": "9000",
-            "IOBROKER_OBJECTS_REDIS_PORT": "9001",
             "INFLUXDB_ADMIN_PASSWORD": values["influx_admin"],
             "INFLUXDB_READ_PASSWORD": values["influx_read"],
             "INFLUXDB_WRITE_PASSWORD": values["influx_write"],
             "GRAFANA_PASSWORD": values["grafana"],
             "MOSQUITTO_PASSWD": values["mosquitto"],
             "DECONZ_DEVICE_TYPE": "ttyACM0",
-            "GITHUB_USER": values["github_user"],
-            "GITHUB_EMAIL": values["github_email"],
         },
     }
-    # Only what leaves with ioBroker (smart-home#2) is left in an env file; OpenCloud has none
+    # Only InfluxDB, Grafana and Telegraf's Mosquitto password are left in an env file; OpenCloud has none
     lines = (out / "smart-home_.env").read_text().splitlines()
     assert {line.split("=", 1)[0] for line in lines if "=" in line} == set(expected["smart-home_.env"])
     assert not (out / "opencloud_.env").exists()

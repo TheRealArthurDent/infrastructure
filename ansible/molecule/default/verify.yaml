@@ -13,16 +13,12 @@
       - file: /etc/docker/smart-home/.env
         hosts: pihole
         keys:
-          IOBROKER_STATES_REDIS_PORT: "9000"
-          IOBROKER_OBJECTS_REDIS_PORT: "9001"
           INFLUXDB_ADMIN_PASSWORD: "{{ influxdb_admin_password }}"
           INFLUXDB_READ_PASSWORD: "{{ influxdb_read_password }}"
           INFLUXDB_WRITE_PASSWORD: "{{ influxdb_write_password }}"
           GRAFANA_PASSWORD: "{{ grafana_password }}"
           MOSQUITTO_PASSWD: "{{ mosquitto_password }}"
           DECONZ_DEVICE_TYPE: ttyACM0
-          GITHUB_USER: test-user
-          GITHUB_EMAIL: test@example.com
     # pihole: raspi-trixie only, dungeon: dungeon-trixie only
     env_expectations: >-
       {{ env_expectations_all | rejectattr('hosts', 'defined')

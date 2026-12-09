@@ -37,45 +37,6 @@ http {
 {% endif %}
     }
 
-{% if 'iobroker' in reverse_proxy_vhosts %}
-    server {
-        listen              443 ssl;
-        listen              [::]:443 ssl;
-        server_name         iobroker.{{ inventory_hostname }} iobroker.{{ inventory_hostname }}.*;
-
-        include             snippets/ssl-certificates.conf;
-        include             snippets/ssl-params.conf;
-
-        include             snippets/iobroker.conf;
-    }
-{% endif %}
-
-{% if 'ui' in reverse_proxy_vhosts %}
-    server {
-        listen              443 ssl;
-        listen              [::]:443 ssl;
-        server_name         ui.{{ inventory_hostname }} ui.{{ inventory_hostname }}.*;
-
-        include             snippets/ssl-certificates.conf;
-        include             snippets/ssl-params.conf;
-
-        include             snippets/lovelace.conf;
-    }
-{% endif %}
-
-{% if 'node-red' in reverse_proxy_vhosts %}
-    server {
-        listen              443 ssl;
-        listen              [::]:443 ssl;
-        server_name         node-red.{{ inventory_hostname }} node-red.{{ inventory_hostname }}.*;
-
-        include             snippets/ssl-certificates.conf;
-        include             snippets/ssl-params.conf;
-
-        include             snippets/node-red.conf;
-    }
-{% endif %}
-
 {% if 'homeassistant' in reverse_proxy_vhosts %}
     # smart-home's Home Assistant (smart-home#2)
     server {

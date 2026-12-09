@@ -128,7 +128,7 @@ Each password is stored under "Web Credentials" as `<name>-keepass` (`raspberry-
 `keepass`) and protected by your Windows login. Anyone who can run commands as you can read it, just like the database
 itself. Without a stored password, `with-keepass` still runs the command and the playbook asks, naming the database.
 
-Groups in the lookup are paths (`group='smart-home/ioBroker'`); a group or entry that is missing or matches
+Groups in the lookup are paths (`group='smart-home/Influx DB'`); a group or entry that is missing or matches
 more than once fails the run instead of picking one.
 
 #### Entries each database needs
@@ -142,13 +142,11 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench` | `Backup/Resticprofile` | password: the passphrase of the host's restic repository (testbench's is throwaway) |
 | `raspberry`, `testbench` | `Backup/Resticprofile SSH` | attachments `id_ed25519` and `id_ed25519.pub`: the host's restic key pair |
 | `raspberry`, `testbench` | `Backup/Dungeon` | field `ssh-port`: dungeon's ssh port for the sftp backup target |
-| `raspberry`, `testbench` | `smart-home/ioBroker/States Redis`, `smart-home/ioBroker/Objects Redis` | field `port` |
 | `raspberry`, `testbench` | `smart-home/Influx DB/Influx admin`, `.../Influx read`, `.../Influx write` | passwords of the InfluxDB users |
 | `raspberry`, `testbench` | `smart-home/Grafana`, `smart-home/mosquitto` | passwords |
 | `raspberry`, `testbench` | `smart-home/mosquitto homeassistant` | password of Home Assistant's Mosquitto user `homeassistant` |
 | `raspberry`, `testbench` | `smart-home/deconz - Phoscon-GW/Deconz VNC` | password of deCONZ' VNC |
 | `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (`discord_webhook_url` in its `secrets.yaml`) |
-| `raspberry`, `testbench` | `GitHub/NodeRed` | fields `username` and `email` |
 | `raspberry` | `Shelly/admin` | password of the Shelly devices' user `admin` (`onboard-shelly.yaml`, `setup-shelly.yaml`) |
 | `raspberry` | `Shelly/WLAN` | user name: the SSID of the home WLAN, password: its password (`onboard-shelly.yaml`) |
 | `raspberry` | `Shelly/WLAN-Keller` | user name: SSID, password: a second WLAN for the devices whose `wifi_fallback` names it (`setup-shelly.yaml`) |
@@ -184,8 +182,8 @@ wherever the image can read a file (files in `/etc/docker/<stack>/secrets/`, rea
 `/run/secrets/<name>`): the restic passphrase, Grafana's admin password, both Pi-holes (`WEBPASSWORD_FILE`),
 healthmonitor (a shell in its entrypoint loads the notification URL), and the files for the app stacks (smart-home's
 deCONZ VNC password, Mosquitto passwords and Home Assistant's `secrets.yaml`, OpenCloud's admin password, Paperless).
-Compose neither interpolates nor quotes them. Only smart-home's `.env` is left, for what leaves with ioBroker
-(smart-home#2). The secrets
+Compose neither interpolates nor quotes them. Only smart-home's `.env` is left, for InfluxDB, Grafana and
+Telegraf's Mosquitto password. The secrets
 role refuses, before writing anything, line breaks and other control characters in any entry, `'` and `\` in the
 InfluxDB passwords (`smart-home/Influx DB`; the influxdb image's init script can't create the user then), `\` in the
 deCONZ VNC password (deCONZ' start script changes it) and, in the Grafana admin password, `${...}`, `$__name{...}` and
