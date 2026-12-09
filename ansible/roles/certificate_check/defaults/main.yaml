@@ -18,14 +18,11 @@ certificate_check_restart_label: root-ca.restart-on-change=true
 certificate_check_subdomains:
   - pihole
   - portainer
-  - iobroker
-  - node-red
   - homeassistant
   - grafana
   - outbound
   - deconz
   - deconz-ui
-  - ui
 
 # Root CA certificate on the host, for clients and `openssl verify`. Public, so it's fine on the host.
 certificate_check_root_ca_cert_path: /etc/ssl/certs/rootCA.pem

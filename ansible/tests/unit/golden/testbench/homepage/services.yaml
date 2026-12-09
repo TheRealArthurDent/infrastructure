@@ -23,21 +23,6 @@
       description: Dashboards and alerts
       siteMonitor: http://grafana:3000/api/health
 - Smart home:
-  - ioBroker:
-      href: https://iobroker.testbench
-      icon: iobroker.png
-      description: Smart home admin
-      siteMonitor: http://iobroker:8081
-  - Lovelace:
-      href: https://ui.testbench
-      icon: mdi-view-dashboard
-      description: ioBroker's Lovelace UI
-      siteMonitor: http://iobroker:8091
-  - Node-RED:
-      href: https://node-red.testbench
-      icon: node-red.png
-      description: Automations
-      siteMonitor: http://iobroker:1880
   - Home Assistant:
       href: https://homeassistant.testbench
       icon: home-assistant.png

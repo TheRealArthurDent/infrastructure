@@ -41,30 +41,12 @@ landing_page_services:
     group: Monitoring
     icon: grafana.png
     monitor: http://grafana:3000/api/health
-  iobroker:
-    name: ioBroker
-    description: Smart home admin
-    group: Smart home
-    icon: iobroker.png
-    monitor: http://iobroker:8081
-  ui:
-    name: Lovelace
-    description: ioBroker's Lovelace UI
-    group: Smart home
-    icon: mdi-view-dashboard
-    monitor: http://iobroker:8091
   homeassistant:
     name: Home Assistant
     description: Smart home
     group: Smart home
     icon: home-assistant.png
     monitor: http://homeassistant:8123
-  node-red:
-    name: Node-RED
-    description: Automations
-    group: Smart home
-    icon: node-red.png
-    monitor: http://iobroker:1880
   deconz:
     name: Phoscon
     description: deCONZ, the Zigbee gateway

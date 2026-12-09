@@ -175,9 +175,8 @@ def test_unconfigured_database_has_empty_paths(monkeypatch):
 
 
 SMART_HOME_KEYS = {
-    "iobroker_states_redis_port", "iobroker_objects_redis_port", "influxdb_admin_password", "influxdb_read_password",
-    "influxdb_write_password", "grafana_password", "mosquitto_password", "deconz_vnc_password", "nodered_github_user",
-    "nodered_github_email", "mosquitto_homeassistant_password", "homeassistant_discord_webhook_id",
+    "influxdb_admin_password", "influxdb_read_password", "influxdb_write_password", "grafana_password",
+    "mosquitto_password", "deconz_vnc_password", "mosquitto_homeassistant_password", "homeassistant_discord_webhook_id",
     "homeassistant_discord_webhook_token",
 }
 # The facts of the "Read secrets from KeePass" task -> the condition that switches their lookup on
