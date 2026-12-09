@@ -1,13 +1,13 @@
 # Python tooling for the control node and for tests.
 # Install with: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ansible-core==2.22.0
-ansible-lint==26.11.0
+ansible-lint==26.11.1
 pykeepass==4.2.0
 # password_hash (secrets role) where ansible-core finds no libcrypt on the control node
 passlib==1.9.5
 
 # Tests
-molecule==26.11.0
+molecule==26.11.1
 molecule-plugins[docker]==26.11.0
 pytest==9.2.0
 pytest-xdist==3.8.0
