@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Spellcheck
-        uses: reviewdog/action-misspell@c846b6b0996029d2d39540c8ffebebbd957072db # v1.31.0
+        uses: reviewdog/action-misspell@ebdfc4655a67997a255a63b9e4b71abf32c98e6b # v1.31.1
         with:
           reporter: github-pr-review
           # MQTT broker name, not a typo of "mosquito"
@@ -43,6 +43,6 @@ jobs:
           reporter: github-pr-review
 
       - name: Markdown lint
-        uses: reviewdog/action-markdownlint@584c3e89347d0b16ede47c73ae199550a02b1b37 # v0.33.1
+        uses: reviewdog/action-markdownlint@16a84e29a125f2c98b1ce4bd8436ff8ffdd9da1c # v0.34.1
         with:
           reporter: github-pr-review
