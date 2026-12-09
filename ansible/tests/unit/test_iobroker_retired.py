@@ -42,3 +42,11 @@ def test_no_iobroker_or_node_red_secrets():
         text = path.read_text()
         for name in ("iobroker", "IOBROKER", "nodered", "GITHUB_USER", "GITHUB_EMAIL"):
             assert name not in text, f"{path.name}: {name}"
+
+
+def test_outbound_allows_nothing_only_iobroker_needed():
+    config = yaml.safe_load((ANSIBLE_DIR / "configs/pihole.yaml").read_text())
+    outbound = next(instance for instance in config["pihole_instances"] if instance["name"] == "outbound")
+    allowed = {entry["domain"] for entry in outbound["domains"] if entry["type"] == "allow"}
+    for domain in ("nodejs.org", "registry.npmjs.org", "deb.nodesource.com", "api.sunrise-sunset.org", "github.com"):
+        assert domain not in allowed, domain
