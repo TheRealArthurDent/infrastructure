@@ -11,8 +11,8 @@ keepass_database: testbench
 # SANs plus opencloud and paperless (not in the roles' defaults, raspi doesn't run them)
 secrets_opencloud: true
 secrets_paperless: true
-reverse_proxy_vhosts: [homeassistant, deconz, deconz-ui, grafana, portainer, pihole, outbound, opencloud, paperless]
-certificate_check_subdomains: [pihole, portainer, homeassistant, grafana, outbound, deconz, deconz-ui, opencloud,
+reverse_proxy_vhosts: [homeassistant, deconz, deconz-ui, portainer, pihole, outbound, opencloud, paperless]
+certificate_check_subdomains: [pihole, portainer, homeassistant, outbound, deconz, deconz-ui, opencloud,
                                paperless]
 
 # Claude Code with Remote Control (claude_agent role), its GitHub and Home Assistant tokens written by secrets.yaml
