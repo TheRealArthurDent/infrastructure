@@ -3,7 +3,7 @@ services:
   telegraf-agent:
     hostname: telegraf-agent
     container_name: telegraf-agent
-    image: telegraf:1.40.3-alpine
+    image: telegraf:1.40.4-alpine
     command: [telegraf, --watch-config, poll]
     # The image's user; the Docker API comes from the proxy, so it needs no docker group
     user: telegraf
