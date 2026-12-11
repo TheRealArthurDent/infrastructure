@@ -1,5 +1,6 @@
 """Nextcloud is retired: its data moved to private-cloud's OpenCloud on dungeon (2026-11-16), so no host gets a vhost,
-a SAN, a DNS record or backup excludes for it any more."""
+a SAN, a DNS record or backup excludes for it any more. The one exception is the DNS name of the Nextcloud on erika,
+which isn't managed here and stays reachable until its last files have moved."""
 import yaml
 
 from render import ANSIBLE_DIR, ROLES_DIR
@@ -17,9 +18,16 @@ def test_no_role_default_or_host_names_nextcloud():
             assert "nextcloud" not in data.get(key, []), f"{path.name}: {key}"
 
 
-def test_no_nextcloud_dns_record():
-    config = (ANSIBLE_DIR / "configs/pihole.yaml").read_text()
-    assert "nextcloud." not in config
+def test_no_nextcloud_dns_record_but_erika():
+    instances = yaml.safe_load((ANSIBLE_DIR / "configs/pihole.yaml").read_text())["pihole_instances"]
+    names = {
+        record["domain"]
+        for instance in instances
+        for key in ("a_records", "cname_records")
+        for record in instance.get(key) or []
+        if "nextcloud" in record["domain"]
+    }
+    assert names == {"nextcloud.erika"}
 
 
 def test_no_nextcloud_templates():
