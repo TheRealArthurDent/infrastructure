@@ -13,7 +13,7 @@ import pytest
 import yaml
 from pykeepass import create_database
 
-from secret_values import AWKWARD, AWKWARD_INFLUXDB, AWKWARD_VNC, compose_available, compose_reads
+from secret_values import AWKWARD, AWKWARD_VNC, compose_available, compose_reads
 
 ANSIBLE_DIR = Path(__file__).parents[2]
 SECRETS_ROLE = ANSIBLE_DIR / "roles" / "secrets"
@@ -73,12 +73,11 @@ def secrets_tasks(out):
     return checks + env_tasks + file_tasks
 
 
-# KeePass entries the secrets role writes into .env files; the InfluxDB and VNC ones take fewer characters.
-GENERAL = ["pihole", "outbound", "webhook_id", "webhook_token", "restic", "grafana", "mosquitto",
+# KeePass entries the secrets role writes into secret files; the VNC one takes fewer characters.
+GENERAL = ["pihole", "outbound", "webhook_id", "webhook_token", "restic", "mosquitto",
            "mosquitto_homeassistant", "opencloud", "ha_webhook_id",
            "ha_webhook_token"]
-SPECIAL = {"influx_admin": AWKWARD_INFLUXDB, "influx_read": AWKWARD_INFLUXDB, "influx_write": AWKWARD_INFLUXDB,
-           "vnc": AWKWARD_VNC}
+SPECIAL = {"vnc": AWKWARD_VNC}
 # Three runs give every awkward value at least one general entry.
 OFFSETS = [0, len(GENERAL), 2 * len(GENERAL)]
 
@@ -114,11 +113,6 @@ def make_kdbx(path, values):
           id=values["ha_webhook_id"], token=values["ha_webhook_token"])
     entry(group("Backup"), defaults["resticprofile_passphrase_title"], values["restic"])
     smart_home = group("smart-home")
-    influx = group("Influx DB", smart_home)
-    entry(influx, "Influx admin", values["influx_admin"])
-    entry(influx, "Influx read", values["influx_read"])
-    entry(influx, "Influx write", values["influx_write"])
-    entry(smart_home, "Grafana", values["grafana"])
     entry(smart_home, "mosquitto", values["mosquitto"])
     entry(smart_home, "mosquitto homeassistant", values["mosquitto_homeassistant"])
     entry(group("deconz - Phoscon-GW", smart_home), "Deconz VNC", values["vnc"])
@@ -172,15 +166,10 @@ def test_awkward_keepass_values_reach_compose_unchanged(tmp_path, offset):
 
     expected = {
         "smart-home_.env": {
-            "INFLUXDB_ADMIN_PASSWORD": values["influx_admin"],
-            "INFLUXDB_READ_PASSWORD": values["influx_read"],
-            "INFLUXDB_WRITE_PASSWORD": values["influx_write"],
-            "GRAFANA_PASSWORD": values["grafana"],
-            "MOSQUITTO_PASSWD": values["mosquitto"],
             "DECONZ_DEVICE_TYPE": "ttyACM0",
         },
     }
-    # Only InfluxDB, Grafana and Telegraf's Mosquitto password are left in an env file; OpenCloud has none
+    # No secret is left in an env file (smart-home#2): smart-home's holds only the deCONZ device, OpenCloud has none
     lines = (out / "smart-home_.env").read_text().splitlines()
     assert {line.split("=", 1)[0] for line in lines if "=" in line} == set(expected["smart-home_.env"])
     assert not (out / "opencloud_.env").exists()
@@ -212,9 +201,6 @@ def test_every_awkward_value_is_covered():
 
 
 @pytest.mark.parametrize(("entry", "value"), [
-    ("influx_admin", "it's"),
-    ("influx_read", "back\\slash"),
-    ("influx_write", "it's"),
     ("vnc", "back\\slash"),
     ("pihole", "line\nbreak"),
     ("mosquitto", "tab\there"),

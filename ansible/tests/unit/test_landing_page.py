@@ -113,7 +113,6 @@ def test_every_host_runs_the_landing_page(raspi, dungeon, testbench):
 def test_raspi_shows_its_tiles_by_group(raspi):
     assert {group: sorted(entries) for group, entries in tiles(raspi).items()} == {
         "Infrastructure": ["Pi-hole", "Pi-hole outbound", "Portainer"],
-        "Monitoring": ["Grafana"],
         "Smart home": ["Home Assistant", "Phoscon", "Phoscon VNC"],
     }
 
@@ -160,7 +159,7 @@ def test_status_dots_ask_the_upstream_nginx_proxies_to(testbench):
         upstream = re.match(r"http://([\w-]+:\d+)", tile["siteMonitor"])[1]
         assert f"{upstream};" in testbench[f"nginx/snippets/{snippet}"], name
         checked += 1
-    assert checked >= 8
+    assert checked >= 7
 
 
 def test_the_page_shows_the_resources_of_its_host(raspi):
@@ -182,7 +181,7 @@ def test_the_page_is_named_after_its_host_and_calls_nobody(raspi):
     assert settings["disableUpdateCheck"] is True
     assert settings["hideVersion"] is True
     # Only the groups the host has, in a fixed order, the other hosts last
-    assert list(settings["layout"]) == ["Infrastructure", "Monitoring", "Smart home", "Hosts"]
+    assert list(settings["layout"]) == ["Infrastructure", "Smart home", "Hosts"]
 
 
 def test_the_page_links_the_other_hosts(raspi):

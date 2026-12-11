@@ -9,7 +9,6 @@ reverse_proxy_vhosts:
   - homeassistant
   - deconz
   - deconz-ui
-  - grafana
   - portainer
   - pihole
   - outbound

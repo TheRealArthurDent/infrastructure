@@ -13,11 +13,6 @@
       - file: /etc/docker/smart-home/.env
         hosts: pihole
         keys:
-          INFLUXDB_ADMIN_PASSWORD: "{{ influxdb_admin_password }}"
-          INFLUXDB_READ_PASSWORD: "{{ influxdb_read_password }}"
-          INFLUXDB_WRITE_PASSWORD: "{{ influxdb_write_password }}"
-          GRAFANA_PASSWORD: "{{ grafana_password }}"
-          MOSQUITTO_PASSWD: "{{ mosquitto_password }}"
           DECONZ_DEVICE_TYPE: ttyACM0
     # pihole: raspi-trixie only, dungeon: dungeon-trixie only
     env_expectations: >-

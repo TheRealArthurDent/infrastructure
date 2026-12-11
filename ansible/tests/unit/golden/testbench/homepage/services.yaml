@@ -16,12 +16,6 @@
       icon: pi-hole.png
       description: Egress filter of the containers
       siteMonitor: http://outbound:80/admin/
-- Monitoring:
-  - Grafana:
-      href: https://grafana.testbench
-      icon: grafana.png
-      description: Dashboards and alerts
-      siteMonitor: http://grafana:3000/api/health
 - Smart home:
   - Home Assistant:
       href: https://homeassistant.testbench

@@ -37,10 +37,6 @@ AWKWARD = [
     '"quoted"',
 ]
 
-# InfluxDB's init script puts its passwords into InfluxQL in single quotes, so they can't hold ' or \ (the secrets
-# role refuses them). These are the awkward values that are left.
-AWKWARD_INFLUXDB = [value for value in AWKWARD if "'" not in value and "\\" not in value]
-
 # deCONZ' start script writes its VNC password with dash's echo, which expands backslash escapes.
 AWKWARD_VNC = [value for value in AWKWARD if "\\" not in value]
 

@@ -175,7 +175,6 @@ def test_unconfigured_database_has_empty_paths(monkeypatch):
 
 
 SMART_HOME_KEYS = {
-    "influxdb_admin_password", "influxdb_read_password", "influxdb_write_password", "grafana_password",
     "mosquitto_password", "deconz_vnc_password", "mosquitto_homeassistant_password", "homeassistant_discord_webhook_id",
     "homeassistant_discord_webhook_token",
 }

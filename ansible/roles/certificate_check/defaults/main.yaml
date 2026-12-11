@@ -19,7 +19,6 @@ certificate_check_subdomains:
   - pihole
   - portainer
   - homeassistant
-  - grafana
   - outbound
   - deconz
   - deconz-ui
