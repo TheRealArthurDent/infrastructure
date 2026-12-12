@@ -161,7 +161,12 @@ def test_the_secrets_role_writes_the_agent_password_and_the_writers_file():
 def test_dungeon_accepts_the_agents_of_every_host():
     dungeon = yaml.safe_load((ANSIBLE_DIR / "inventory/host_vars/dungeon.yaml").read_text())
     hosts = yaml.safe_load((ANSIBLE_DIR / "inventory/hosts.yaml").read_text())["all"]["hosts"]
-    assert sorted(dungeon["monitoring_writers"]) == sorted(hosts)
+    # Every host running the agent; one that sets no stack_components runs the default list, which has it
+    agents = [host for host in hosts
+              if "monitoring_agent" in (yaml.safe_load((ANSIBLE_DIR / f"inventory/host_vars/{host}.yaml").read_text())
+                                        .get("stack_components", ["monitoring_agent"]))]
+    assert "deepthought" not in agents
+    assert sorted(dungeon["monitoring_writers"]) == sorted(agents)
 
 
 def test_the_central_host_is_named_in_the_inventory_only():

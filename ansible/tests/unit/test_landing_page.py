@@ -189,6 +189,7 @@ def test_the_page_links_the_other_hosts(raspi):
     (group, entries), = bookmarks[0].items()
     assert group == "Hosts"
     links = {name: entry[0]["href"] for item in entries for name, entry in item.items()}
+    # Not deepthought: it runs no landing page
     assert links == {"dungeon": "https://dungeon", "testbench": "https://testbench"}
 
 

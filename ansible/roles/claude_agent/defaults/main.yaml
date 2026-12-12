@@ -36,6 +36,10 @@ claude_agent_config_repo: homelab-engineering
 claude_agent_git_name: Claude on {{ inventory_hostname }}
 claude_agent_git_email: "{{ claude_agent_user }}@{{ inventory_hostname }}.invalid"
 
+# Whether the host runs a Home Assistant of its own (smart-home's stack) for Claude to reach through ha-mcp. Off: no
+# ha-mcp, and secrets.yaml reads no Home Assistant token.
+claude_agent_homeassistant: true
+
 # Home Assistant's MCP server for the host's own Home Assistant, in a venv owned by root, started through the wrapper
 # /usr/local/bin/claude-ha-mcp as claude's user-scope server homeassistant. smart-home's .mcp.json runs the same
 # version as a container on the dev machine; test_claude_agent.py keeps them in line.

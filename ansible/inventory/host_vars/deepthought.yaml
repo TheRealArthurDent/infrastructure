@@ -1,0 +1,30 @@
+---
+# The PC for local LLMs (Ryzen 7 5700X, RTX 3060 12 GB, 32 GB RAM), a test host: Debian 13 from the netinst image on
+# amd64, not Raspberry Pi OS. Claude runs on it and rolls out to it itself. Its LLM stack lives in a repository of its
+# own; from this one it gets the host setup and Claude.
+
+# A test host: smaller DH parameters, like testbench's
+dhparameter_bits: 2048
+
+# Its own KeePass database, with the entry names of the others; for now only Claude's GitHub token
+keepass_database: deepthought
+
+# No Pi-hole on the host and no NetworkManager (the netinst image configures the network with ifupdown): the host
+# resolves through the DHCP server, the containers through raspi's Pi-hole, like dungeon's
+base_dns_fallback_enabled: false
+docker_daemon_dns:
+  - 192.168.1.2
+# Nothing on the host worth a local snapshot; models and containers can be fetched again
+base_rsnapshot_enabled: false
+
+# Of this repository's stack only the read-only Docker API, for Claude on the host (not in the docker group)
+stack_components:
+  - docker_socket_proxy
+docker_socket_proxy_host_port: 2375
+docker_socket_proxy_allow_logs: true
+
+# Claude Code with Remote Control (claude_agent role), its GitHub token written by secrets.yaml. The host has no Home
+# Assistant of its own, so no ha-mcp and no Home Assistant token.
+claude_agent_enabled: true
+secrets_claude_agent: true
+claude_agent_homeassistant: false

@@ -5,10 +5,12 @@ import hashlib
 import importlib.util
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+from render import role_task
 
 ANSIBLE_DIR = Path(__file__).parents[2]
 REPO_DIR = ANSIBLE_DIR.parent
@@ -119,19 +121,96 @@ def host_vars(host):
     return yaml.safe_load((HOST_VARS / f"{host}.yaml").read_text()) or {}
 
 
-def test_only_the_test_host_runs_claude():
-    assert host_vars("testbench").get("claude_agent_enabled") is True
+# testbench and deepthought (the PC for local LLMs) are test hosts; Claude never runs on production
+CLAUDE_HOSTS = ("testbench", "deepthought")
+
+
+@pytest.mark.parametrize("host", CLAUDE_HOSTS)
+def test_the_test_hosts_run_claude(host):
+    assert host_vars(host).get("claude_agent_enabled") is True
     # Its tokens come from secrets.yaml
-    assert host_vars("testbench").get("secrets_claude_agent") is True
-    for host in ("raspi", "dungeon"):
-        assert not host_vars(host).get("claude_agent_enabled", False), host
-        assert not host_vars(host).get("secrets_claude_agent", False), host
+    assert host_vars(host).get("secrets_claude_agent") is True
 
 
-def test_only_the_test_host_reaches_the_docker_api_from_the_host():
-    assert host_vars("testbench").get("docker_socket_proxy_host_port") == 2375
-    for host in ("raspi", "dungeon"):
-        assert "docker_socket_proxy_host_port" not in host_vars(host), host
+@pytest.mark.parametrize("host", ["raspi", "dungeon"])
+def test_production_runs_no_claude(host):
+    assert not host_vars(host).get("claude_agent_enabled", False), host
+    assert not host_vars(host).get("secrets_claude_agent", False), host
+
+
+@pytest.mark.parametrize("host", CLAUDE_HOSTS)
+def test_the_test_hosts_reach_the_docker_api_from_the_host(host):
+    assert host_vars(host).get("docker_socket_proxy_host_port") == 2375
+
+
+@pytest.mark.parametrize("host", ["raspi", "dungeon"])
+def test_production_has_no_docker_api_on_the_host(host):
+    assert "docker_socket_proxy_host_port" not in host_vars(host), host
+
+
+def test_only_hosts_with_a_home_assistant_get_its_mcp_server():
+    defaults = yaml.safe_load(DEFAULTS.read_text())
+    assert defaults["claude_agent_homeassistant"] is True
+    assert "claude_agent_homeassistant" not in host_vars("testbench")
+    # deepthought runs no Home Assistant of its own
+    assert host_vars("deepthought").get("claude_agent_homeassistant") is False
+
+
+HA_TASKS = [
+    "Ensure ha-mcp is installed",
+    "Find the installed ha-mcp versions",
+    "Remove the other ha-mcp versions",
+    "Ensure the wrapper for ha-mcp is present",
+    "Ensure claude knows the Home Assistant MCP server",
+]
+
+
+@pytest.mark.parametrize("name", HA_TASKS)
+def test_the_home_assistant_tasks_run_only_where_there_is_one(name):
+    task = role_task("claude_agent/tasks/main.yaml", name)
+    when = task.get("when", [])
+    when = [when] if isinstance(when, str) else when
+    assert "claude_agent_homeassistant | bool" in when, name
+
+
+def run_env_file_tasks(tmp_path, homeassistant):
+    """The secrets role's tasks for /etc/claude-agent/env, verbatim, writing to tmp_path instead."""
+    tasks = [role_task("secrets/tasks/main.yaml", "Ensure the Claude tokens fit an environment file"),
+             role_task("secrets/tasks/main.yaml", "Create the claude-agent env file")]
+    copy = tasks[1]["ansible.builtin.copy"]
+    copy.update({"dest": str(tmp_path / "env")})
+    for key in ("owner", "group"):
+        copy.pop(key)
+    for task in tasks:
+        task.pop("no_log", None)
+    playbook = tmp_path / "play.yaml"
+    playbook.write_text(yaml.safe_dump([{
+        "hosts": "localhost",
+        "gather_facts": False,
+        "connection": "local",
+        "vars": {
+            "inventory_hostname": "deepthought",
+            "claude_agent_github_token": "github_pat_0123",
+            "claude_agent_homeassistant_token": "ha.jwt-4567" if homeassistant else "",
+            "claude_agent_homeassistant": homeassistant,
+            "claude_agent_github_title": "Claude agent",
+            "claude_agent_homeassistant_title": "Home Assistant Claude MCP",
+            "claude_agent_homeassistant_field": "deepthought-token",
+        },
+        "tasks": tasks,
+    }]))
+    result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(playbook)], cwd=tmp_path,
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
+    return (tmp_path / "env").read_text()
+
+
+def test_the_env_file_holds_the_home_assistant_token_where_there_is_one(tmp_path):
+    assert run_env_file_tasks(tmp_path, True) == "GH_TOKEN=github_pat_0123\nHA_DEEPTHOUGHT_TOKEN=ha.jwt-4567\n"
+
+
+def test_the_env_file_holds_only_the_github_token_without_home_assistant(tmp_path):
+    assert run_env_file_tasks(tmp_path, False) == "GH_TOKEN=github_pat_0123\n"
 
 
 def test_claude_gets_a_fixed_uid_no_container_uses():

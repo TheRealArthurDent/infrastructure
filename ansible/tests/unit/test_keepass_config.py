@@ -66,7 +66,7 @@ def test_example_documents_the_local_config():
     # The old keys stay documented as comments: the example is loaded as inventory vars too, and an active
     # local_keepass_db there would win over a user's local_keepass_databases.
     assert set(example) == {"local_keepass_databases", "local_root_ca_cert"}
-    assert set(example["local_keepass_databases"]) == {"raspberry", "dungeon", "testbench", "ca"}
+    assert set(example["local_keepass_databases"]) == {"raspberry", "dungeon", "testbench", "deepthought", "ca"}
 
 
 def test_root_ca_cert_comes_from_the_local_config_with_the_home_directory_expanded():
@@ -204,7 +204,8 @@ LOOKUP_CONDITIONS = {
     "discord_monitoring_webhook_token": "'monitoring' in stack_components",
     # Claude on testbench (claude_agent role): gh's token and the token of its Home Assistant user for ha-mcp
     "claude_agent_github_token": "secrets_claude_agent | bool",
-    "claude_agent_homeassistant_token": "secrets_claude_agent | bool",
+    "claude_agent_homeassistant_token":
+        "secrets_claude_agent | bool and claude_agent_homeassistant | default(true) | bool",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"

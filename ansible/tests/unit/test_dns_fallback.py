@@ -46,3 +46,13 @@ def test_backup_host_is_looked_up_as_ipv4_only():
     resticprofile_tasks = (ANSIBLE_DIR / "roles" / "resticprofile" / "tasks" / "main.yaml").read_text()
 
     assert "getent ahostsv4 {{ resticprofile_backup_host }}" in resticprofile_tasks
+
+
+# A host without NetworkManager and without a Pi-hole of its own (deepthought, Debian from the netinst image) resolves
+# through the DHCP server; it switches the fallback off, and the role leaves NetworkManager alone.
+def test_dns_fallback_can_be_switched_off():
+    tasks = yaml.safe_load(BASE_TASKS.read_text())
+    fallback = next(task for task in tasks if task.get("name") == FALLBACK_TASK)
+    assert fallback.get("when") == "base_dns_fallback_enabled | bool"
+    defaults = yaml.safe_load((ANSIBLE_DIR / "roles" / "base" / "defaults" / "main.yaml").read_text())
+    assert defaults["base_dns_fallback_enabled"] is True

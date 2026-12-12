@@ -2,6 +2,10 @@
 # Apply sysctl settings right away. Molecule turns this off: a container can't change the host's kernel settings.
 base_sysctl_reload: true
 
+# Write the DNS fallback below into NetworkManager's config. Off on a host without NetworkManager and without a
+# Pi-hole of its own, which resolves through the DHCP server (deepthought).
+base_dns_fallback_enabled: true
+
 # DNS servers of the host itself. Pi-hole on this host comes first; it doesn't exist yet on a freshly installed Pi,
 # and is down while its container restarts. Then the host resolves through the fallback, by default the Fritzbox.
 base_dns_servers:

@@ -60,7 +60,7 @@ def test_another_image_still_differs_from_the_golden_file():
     assert without_image_tags(rendered) != without_image_tags(golden)
 
 
-@pytest.mark.parametrize("host", ["raspi", "dungeon", "testbench"])
+@pytest.mark.parametrize("host", ["raspi", "dungeon", "testbench", "deepthought"])
 def test_rendered_output_matches_golden_files(tmp_path, host):
     tree = rendered_tree(tmp_path, host)
     golden_dir = GOLDEN / host

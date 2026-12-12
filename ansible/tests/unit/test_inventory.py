@@ -46,6 +46,20 @@ EXPECTED = {
         "docker_daemon_dns": ["192.168.1.2"],
         "base_rsnapshot_enabled": False,
     },
+    # The PC for local LLMs: Debian on amd64, no Pi-hole and no NetworkManager, its containers resolve through raspi
+    "deepthought": {
+        "ansible_host": "192.168.1.8",
+        "ansible_port": 4243,
+        "ansible_user": "marvin",
+        "ansible_ssh_private_key_file": "~/.ssh/id_ed25519",
+        "ansible_become": True,
+        "dhparameter_bits": 2048,
+        "keepass_database": "deepthought",
+        "base_dns_fallback_enabled": False,
+        "docker_daemon_dns": ["192.168.1.2"],
+        "base_rsnapshot_enabled": False,
+        "stack_components": ["docker_socket_proxy"],
+    },
 }
 
 

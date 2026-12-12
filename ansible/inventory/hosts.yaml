@@ -13,6 +13,10 @@ all:
       ansible_host: 192.168.1.7
       ansible_port: 4242
       ansible_user: testuser
+    deepthought:
+      ansible_host: 192.168.1.8
+      ansible_port: 4243
+      ansible_user: marvin
   children:
     # Shelly devices (#89), configured through their local API by onboard-shelly.yaml and setup-shelly.yaml, never
     # over ssh. The address is the one reserved in the Fritzbox; MAC and name are in group_vars/shellies.yaml.
