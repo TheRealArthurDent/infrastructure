@@ -40,7 +40,7 @@ claude_agent_git_email: "{{ claude_agent_user }}@{{ inventory_hostname }}.invali
 # /usr/local/bin/claude-ha-mcp as claude's user-scope server homeassistant. smart-home's .mcp.json runs the same
 # version as a container on the dev machine; test_claude_agent.py keeps them in line.
 # renovate: datasource=pypi depName=ha-mcp
-claude_agent_ha_mcp_version: 9.2.0
+claude_agent_ha_mcp_version: 9.3.0
 claude_agent_ha_mcp_dir: /opt/ha-mcp
 claude_agent_homeassistant_url: https://homeassistant.{{ inventory_hostname }}
 claude_agent_ha_token_variable: "HA_{{ inventory_hostname | upper | regex_replace('[^A-Z0-9]', '_') }}_TOKEN"
