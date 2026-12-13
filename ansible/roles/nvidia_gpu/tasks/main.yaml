@@ -1,0 +1,47 @@
+---
+# NVIDIA publishes the driver for x86_64 only in this repository (and the Pis have no NVIDIA GPU)
+- name: Ensure the host is amd64
+  ansible.builtin.assert:
+    that: ansible_facts['architecture'] == 'x86_64'
+    fail_msg: "nvidia_gpu needs an x86_64 host, {{ inventory_hostname }} is {{ ansible_facts['architecture'] }}"
+    quiet: true
+
+- name: Ensure /etc/apt/keyrings exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# A key in its own keyring is only trusted for the repository that names it in Signed-By
+- name: Ensure NVIDIA's package signing key is in its own keyring
+  ansible.builtin.get_url:
+    url: "{{ nvidia_gpu_repo_url }}/{{ nvidia_gpu_repo_key }}"
+    dest: /etc/apt/keyrings/nvidia-cuda.asc
+    checksum: "{{ nvidia_gpu_repo_key_checksum }}"
+    owner: root
+    group: root
+    mode: '0644'
+
+# A flat repository: the suite is the path, without components
+- name: Ensure NVIDIA's CUDA apt repository is present
+  ansible.builtin.deb822_repository:
+    name: nvidia-cuda
+    types: deb
+    uris: "{{ nvidia_gpu_repo_url }}/"
+    suites: /
+    signed_by: /etc/apt/keyrings/nvidia-cuda.asc
+    state: present
+  register: nvidia_gpu_repo
+
+# The DKMS build takes a few minutes. In check mode on a host without the repository apt doesn't know the packages yet.
+- name: Install the NVIDIA driver and the Container Toolkit
+  ansible.builtin.apt:
+    name: "{{ nvidia_gpu_packages }}"
+    state: present
+    update_cache: true
+    # Right after the repository was added, the cache must be fresh whatever its age
+    cache_valid_time: "{{ 0 if nvidia_gpu_repo is changed else 3600 }}"
+  when: nvidia_gpu_install_packages | bool and not (ansible_check_mode and nvidia_gpu_repo is changed)
+  notify: Report that the NVIDIA driver takes effect after a reboot

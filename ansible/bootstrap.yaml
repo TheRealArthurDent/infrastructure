@@ -32,6 +32,9 @@
     - ssh
     - base
     - docker
+    # Only hosts with an NVIDIA GPU (deepthought)
+    - role: nvidia_gpu
+      when: nvidia_gpu_enabled | default(false) | bool
     # dungeon: the restic sftp target of raspi and testbench
     - role: backup_target
       when: backup_target_enabled | default(false) | bool

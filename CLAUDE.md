@@ -34,15 +34,16 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
   control node by the role `shelly` (module `shelly_rpc` in its `library/`); never ssh hosts. Code that iterates
   `groups['all']` for Pis must leave them out (`landing_page_other_hosts` does).
 - `ansible/roles/` – besides host roles (`ssh`, `base`, `docker`, `secrets`, `secrets_check`, `argon_fan`,
-  `certificate_check`), the stack components `reverse_proxy`, `portainer`, `unbound`, `pihole`, `outbound`,
-  `resticprofile`, `docker_socket_proxy` (the read-only Docker API for healthmonitor and Telegraf; only it and
-  portainer mount the socket), `healthmonitor`, `landing_page` (Homepage at `https://<host>/`, #4), `monitoring`
+  `certificate_check`, `nvidia_gpu`), the stack components `reverse_proxy`, `portainer`, `unbound`, `pihole`,
+  `outbound`, `resticprofile`, `docker_socket_proxy` (the read-only Docker API for healthmonitor and Telegraf; only it
+  and portainer mount the socket), `healthmonitor`, `landing_page` (Homepage at `https://<host>/`, #4), `monitoring`
   (VictoriaMetrics and Grafana, #39) and `monitoring_agent` (Telegraf), each with its compose fragment
   (`templates/docker-compose.yaml.j2`); `stack` merges them, restores and runs `docker compose up`.
   `stack_components` (default: all but `monitoring`) switches them per host in `host_vars`: raspi and testbench run
   the default, dungeon all but `pihole`, plus `monitoring`. The host role `backup_target` (dungeon only) mounts the
   backup SSD and creates the `restic` user. The host role `claude_agent` (testbench and deepthought) installs Claude
-  Code with Remote Control as the user `claude` (pinned version, Renovate).
+  Code with Remote Control as the user `claude` (pinned version, Renovate). The host role `nvidia_gpu` (deepthought)
+  installs NVIDIA's driver and Container Toolkit; Molecule only checks its repository.
 - `ansible/molecule/default/` – container-based role tests
 - `ansible/tests/unit/` – pytest tests (KeePass lookup, `--limit` guard, templates, Claude hook, rulesets,
   repo settings, repo hygiene)

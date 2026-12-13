@@ -63,6 +63,8 @@ EXPECTED = {
         "stack_components": ["docker_socket_proxy"],
         # Its SSD's firmware corrupts memory through the Host Memory Buffer: the kernel gives it none
         "base_grub_cmdline_params": ["nvme.max_host_mem_size_mb=0"],
+        # The RTX 3060 for the local LLMs: NVIDIA's driver and Container Toolkit
+        "nvidia_gpu_enabled": True,
     },
 }
 
