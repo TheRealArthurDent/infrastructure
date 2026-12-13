@@ -30,3 +30,9 @@
     msg: >-
       The kernel parameters in /etc/default/grub.d/90-base.cfg changed. Reboot {{ inventory_hostname }} when it suits
       you, so the kernel boots with them.
+
+- name: Report that Wake-on-LAN takes effect after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      /etc/systemd/network/10-wake-on-lan.link changed. udev applies it when the interface appears, so Wake-on-LAN is
+      on after the next reboot of {{ inventory_hostname }}.

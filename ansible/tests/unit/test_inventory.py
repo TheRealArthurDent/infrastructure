@@ -67,6 +67,8 @@ EXPECTED = {
         "nvidia_gpu_enabled": True,
         # The power readings of its Shelly plug, through a read-only Mosquitto user on raspi
         "secrets_power_meter": True,
+        # Woken over the network after it shut itself down
+        "base_wake_on_lan": True,
     },
 }
 

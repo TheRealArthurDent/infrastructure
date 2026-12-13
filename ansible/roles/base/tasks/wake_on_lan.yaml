@@ -1,0 +1,25 @@
+---
+- name: Ensure the network link directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/network
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: base_wake_on_lan | bool
+
+- name: Ensure Wake-on-LAN is on for the wired interface
+  ansible.builtin.template:
+    src: etc/systemd/network/10-wake-on-lan.link.j2
+    dest: /etc/systemd/network/10-wake-on-lan.link
+    owner: root
+    group: root
+    mode: '0644'
+  when: base_wake_on_lan | bool
+  notify: Report that Wake-on-LAN takes effect after a reboot
+
+- name: Ensure no Wake-on-LAN link file is left where it is off
+  ansible.builtin.file:
+    path: /etc/systemd/network/10-wake-on-lan.link
+    state: absent
+  when: not base_wake_on_lan | bool

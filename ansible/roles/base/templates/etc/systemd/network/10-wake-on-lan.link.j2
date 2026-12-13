@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Wake-on-LAN for the wired interface. The first matching .link file wins, so this one repeats what
+# /usr/lib/systemd/network/99-default.link sets for naming and the MAC address.
+[Match]
+MACAddress={{ ansible_facts['default_ipv4']['macaddress'] }}
+
+[Link]
+NamePolicy=keep kernel database onboard slot path
+AlternativeNamesPolicy=database onboard slot path
+MACAddressPolicy=persistent
+WakeOnLan=magic

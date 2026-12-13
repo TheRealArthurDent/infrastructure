@@ -29,6 +29,9 @@
 - name: Ensure the kernel command line enables the memory cgroup
   ansible.builtin.import_tasks: kernel_cmdline.yaml
 
+- name: Ensure Wake-on-LAN is set as configured
+  ansible.builtin.import_tasks: wake_on_lan.yaml
+
 # 4096-bit Diffie-Hellman parameters take about an hour on a Pi, minutes on the control node. So the host only checks
 # whether its file is missing or has the wrong size, and the control node generates new ones and copies them over.
 # Generating them on the Pi failed twice: a silent ssh connection was dropped and Ansible waited forever, and the
