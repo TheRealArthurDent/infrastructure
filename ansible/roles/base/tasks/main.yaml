@@ -44,6 +44,7 @@
     size: "{{ dhparameter_bits }}"
   check_mode: true
   register: base_dhparam_check
+  when: base_dhparam_enabled | bool
 
 - name: "Generate Diffie-Hellman parameters on the control node with bit size {{ dhparameter_bits }}"
   when:

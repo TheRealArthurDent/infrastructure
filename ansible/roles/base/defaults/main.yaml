@@ -32,6 +32,10 @@ base_kernel_cmdline_params:
   - cgroup_enable=memory
   - cgroup_memory=1
 
+# Diffie-Hellman parameters (/etc/ssl/certs/dhparam.pem, dhparameter_bits), read only by nginx (reverse_proxy). A host
+# without it switches them off; the role then leaves the file alone.
+base_dhparam_enabled: true
+
 # Kernel parameters for hosts that boot with GRUB (deepthought), appended in the drop-in
 # /etc/default/grub.d/90-base.cfg. Like the Pi's command line, they take effect after a reboot, which the role leaves
 # to the user. Empty: no drop-in (a drop-in left from earlier is removed).
