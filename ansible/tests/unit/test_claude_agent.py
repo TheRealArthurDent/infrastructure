@@ -121,7 +121,7 @@ def host_vars(host):
     return yaml.safe_load((HOST_VARS / f"{host}.yaml").read_text()) or {}
 
 
-# testbench and deepthought (the PC for local LLMs) are test hosts; Claude never runs on production
+# testbench and deepthought (the PC for local LLMs), the hosts Claude rolls out to itself; never raspi or dungeon
 CLAUDE_HOSTS = ("testbench", "deepthought")
 
 

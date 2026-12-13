@@ -57,7 +57,7 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 | `raspi` (192.168.1.2) | **Production** smart home. Only the user runs anything against it; hand them the commands. |
 | `dungeon` (192.168.1.5, ssh port 1359, user `dragon`) | **Production** private cloud and backup target (the SSD at `/media/backup` holds the restic repositories of raspi, dungeon and testbench). Only the user runs anything against it; hand them the commands. |
 | `testbench` (192.168.1.7) | Test Pi for real integration runs, done by the user from the home network: propose the commands (`--check --diff`, real run, second run with `changed=0`). |
-| `deepthought` (192.168.1.8, ssh port 4243, user `marvin`) | Test host: the PC for local LLMs (Debian on amd64, RTX 3060). Only host setup and Claude come from here (no Pi-hole, NetworkManager or Home Assistant); its LLM stack lives in a repository of its own. Claude rolls out to it itself. |
+| `deepthought` (192.168.1.8, ssh port 4243, user `marvin`) | The PC for local LLMs (Debian on amd64, RTX 3060). Only host setup and Claude come from here (no Pi-hole, NetworkManager or Home Assistant); its LLM stack lives in a repository of its own. Claude rolls out to it itself. |
 
 Always pass `--limit <host>` (the Shelly playbooks need none and then run against every device). Before a real run, do
 `--check --diff` first.

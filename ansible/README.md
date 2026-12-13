@@ -55,7 +55,7 @@ Defined in `inventory/hosts.yaml`, which only says how to reach each host. Setti
 | `raspi` | 192.168.1.2 | 1357 | `smarthome` (production) |
 | `dungeon` | 192.168.1.5 | 1359 | `dragon` (production: private cloud and backup target) |
 | `testbench` | 192.168.1.7 | 4242 | `testuser` |
-| `deepthought` | 192.168.1.8 | 4243 | `marvin` (test host: PC for local LLMs, Debian on amd64) |
+| `deepthought` | 192.168.1.8 | 4243 | `marvin` (PC for local LLMs, Debian on amd64; Claude rolls out to it) |
 
 > All playbooks target `hosts: all` and refuse to run without `--limit <host>`, so a forgotten `--limit`
 > never reaches `raspi` by accident.
@@ -320,7 +320,7 @@ replace it:
 
 ## Claude on testbench
 
-The `claude_agent` role (hosts with `claude_agent_enabled`: the test hosts testbench and deepthought) runs Claude Code
+The `claude_agent` role (hosts with `claude_agent_enabled`: testbench and deepthought) runs Claude Code
 with Remote Control, so a session on the host can be started from the Claude app. On testbench:
 
 - the user `claude` (UID 1500, no password, no sudo, not in `docker`) with `~/src` as the sessions' working directory;
