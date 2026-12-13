@@ -347,7 +347,8 @@ with Remote Control, so a session on the host can be started from the Claude app
 deepthought gets the same, with `deepthought` in place of `testbench` and `marvin` as the deploy user, but without
 Home Assistant (`claude_agent_homeassistant: false`): no `ha-mcp`, and its database holds only the GitHub token. Of the
 stack it runs only `docker_socket_proxy`; it has no NetworkManager and no Pi-hole of its own
-(`base_dns_fallback_enabled: false`), and it is the one host on amd64.
+(`base_dns_fallback_enabled: false`), and it is the one host on amd64. Its NVMe SSD gets no Host Memory Buffer
+(`base_grub_cmdline_params`, a GRUB drop-in): with one, the SSD's firmware corrupted memory and the file system.
 
 Setup, once the KeePass entries are in the `testbench` database:
 

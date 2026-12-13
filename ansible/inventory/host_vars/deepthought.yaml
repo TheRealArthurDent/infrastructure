@@ -14,6 +14,11 @@ keepass_database: deepthought
 base_dns_fallback_enabled: false
 docker_daemon_dns:
   - 192.168.1.2
+# Its NVMe SSD (DRAM-less, Host Memory Buffer) corrupts memory through the buffer: with the IOMMU on, the kernel
+# logs IO_PAGE_FAULTs and the file system broke; with it off, the installer crashed. Without a buffer it runs clean.
+base_grub_cmdline_params:
+  - nvme.max_host_mem_size_mb=0
+
 # Nothing on the host worth a local snapshot; models and containers can be fetched again
 base_rsnapshot_enabled: false
 

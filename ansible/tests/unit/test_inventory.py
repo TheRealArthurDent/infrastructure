@@ -59,6 +59,8 @@ EXPECTED = {
         "docker_daemon_dns": ["192.168.1.2"],
         "base_rsnapshot_enabled": False,
         "stack_components": ["docker_socket_proxy"],
+        # Its SSD's firmware corrupts memory through the Host Memory Buffer: the kernel gives it none
+        "base_grub_cmdline_params": ["nvme.max_host_mem_size_mb=0"],
     },
 }
 
