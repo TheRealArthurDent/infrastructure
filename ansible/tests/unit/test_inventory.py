@@ -65,6 +65,8 @@ EXPECTED = {
         "base_grub_cmdline_params": ["nvme.max_host_mem_size_mb=0"],
         # The RTX 3060 for the local LLMs: NVIDIA's driver and Container Toolkit
         "nvidia_gpu_enabled": True,
+        # The power readings of its Shelly plug, through a read-only Mosquitto user on raspi
+        "secrets_power_meter": True,
     },
 }
 

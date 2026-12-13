@@ -18,5 +18,7 @@
         shelly_admin_password is not defined
         or (shelly_wifi_fallback_title | default('') | length > 0
             and (shelly_wifi_fallback_ssid is not defined or shelly_wifi_fallback_password is not defined))
+        or ((shelly_devices[inventory_hostname] | default({})).mqtt | default(false) | bool
+            and shelly_mqtt_password is not defined)
   roles:
     - shelly

@@ -226,6 +226,8 @@
                '/etc/docker/smart-home/secrets/deconz_vnc_password',
                '/etc/docker/smart-home/secrets/mosquitto_password',
                '/etc/docker/smart-home/secrets/mosquitto_homeassistant_password',
+               '/etc/docker/smart-home/secrets/mosquitto_shelly_password',
+               '/etc/docker/smart-home/secrets/mosquitto_deepthought_password',
                '/etc/docker/smart-home/secrets/homeassistant_secrets.yaml']) }}
 
     - name: Check secret files exist, are owned by root and are not world-readable
@@ -1536,6 +1538,8 @@
               ['/etc/docker/smart-home/secrets/deconz_vnc_password',
                '/etc/docker/smart-home/secrets/mosquitto_password',
                '/etc/docker/smart-home/secrets/mosquitto_homeassistant_password',
+               '/etc/docker/smart-home/secrets/mosquitto_shelly_password',
+               '/etc/docker/smart-home/secrets/mosquitto_deepthought_password',
                '/etc/docker/smart-home/secrets/homeassistant_secrets.yaml']) }}
       no_log: true
 
@@ -1547,6 +1551,8 @@
           /etc/docker/smart-home/secrets/deconz_vnc_password: "{{ deconz_vnc_password }}"
           /etc/docker/smart-home/secrets/mosquitto_password: "{{ mosquitto_password }}"
           /etc/docker/smart-home/secrets/mosquitto_homeassistant_password: "{{ mosquitto_homeassistant_password }}"
+          /etc/docker/smart-home/secrets/mosquitto_shelly_password: "{{ mosquitto_shelly_password }}"
+          /etc/docker/smart-home/secrets/mosquitto_deepthought_password: "{{ mosquitto_deepthought_password }}"
         content: "{{ item.content | b64decode }}"
       ansible.builtin.assert:
         that: >-
@@ -2201,3 +2207,41 @@
         that: nvidia_policy.stdout is not search('Candidate:\s*\(none\)') and nvidia_policy.stdout_lines | length > 6
         fail_msg: "apt can't install the NVIDIA packages: {{ nvidia_policy.stdout }}"
       when: has_gpu
+
+# The password of deepthought's read-only Mosquitto user, for Claude on the host; raspi-trixie stands in for it
+- name: Verify the power meter's Mosquitto password
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars/secrets.yaml
+  vars:
+    has_power_meter: "{{ secrets_power_meter | default(false) | bool }}"
+  tasks:
+    - name: Stat the power meter's Mosquitto password
+      ansible.builtin.stat:
+        path: /etc/power-meter/mosquitto_password
+      register: power_meter_password
+
+    - name: Check only root and Claude's group can read it, and only where the host reads power
+      ansible.builtin.assert:
+        that: >-
+          (power_meter_password.stat.exists and power_meter_password.stat.uid == 0
+           and power_meter_password.stat.gid == 1500 and power_meter_password.stat.mode == '0640')
+          if has_power_meter else not power_meter_password.stat.exists
+        fail_msg: "Unexpected /etc/power-meter/mosquitto_password: {{ power_meter_password.stat }}"
+
+    - name: Read the power meter's Mosquitto password
+      ansible.builtin.slurp:
+        src: /etc/power-meter/mosquitto_password
+      register: power_meter_content
+      when: has_power_meter
+      no_log: true
+
+    - name: Check it holds the KeePass value unchanged
+      ansible.builtin.assert:
+        that: power_meter_content.content | b64decode == power_meter_mosquitto_password
+        fail_msg: /etc/power-meter/mosquitto_password differs from the KeePass value (the value isn't shown)
+        quiet: true
+      when: has_power_meter
+      no_log: true

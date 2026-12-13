@@ -28,6 +28,8 @@ FILES = [
     ("/etc/docker/smart-home/secrets/deconz_vnc_password", 0, 0, 0o600),
     ("/etc/docker/smart-home/secrets/mosquitto_password", 0, 0, 0o600),
     ("/etc/docker/smart-home/secrets/mosquitto_homeassistant_password", 0, 0, 0o600),
+    ("/etc/docker/smart-home/secrets/mosquitto_shelly_password", 0, 0, 0o600),
+    ("/etc/docker/smart-home/secrets/mosquitto_deepthought_password", 0, 0, 0o600),
     ("/etc/docker/smart-home/secrets/homeassistant_secrets.yaml", 0, 0, 0o600),
 ]
 # What a host running OpenCloud adds
@@ -43,6 +45,7 @@ VARS = {
     "secrets_opencloud": False,
     "secrets_paperless": False,
     "secrets_claude_agent": False,
+    "secrets_power_meter": False,
 }
 
 
@@ -117,6 +120,21 @@ def test_claude_on_the_host_needs_its_environment_file(tmp_path):
 
     write_files(root, [("/etc/claude-agent/env", 0, 0, 0o600)])
     result = run_check(tmp_path, root, extra_vars={"secrets_claude_agent": True})
+    assert result.returncode == 0, output(result)
+
+
+@needs_root
+def test_the_power_meter_needs_its_mosquitto_password_readable_by_claude(tmp_path):
+    # deepthought: the password of its read-only Mosquitto user, for the power readings of its Shelly plug
+    root = tmp_path / "root"
+    write_files(root)
+
+    result = run_check(tmp_path, root, extra_vars={"secrets_power_meter": True})
+    assert result.returncode != 0
+    assert "/etc/power-meter/mosquitto_password" in output(result)
+
+    write_files(root, [("/etc/power-meter/mosquitto_password", 0, 1500, 0o640)])
+    result = run_check(tmp_path, root, extra_vars={"secrets_power_meter": True})
     assert result.returncode == 0, output(result)
 
 

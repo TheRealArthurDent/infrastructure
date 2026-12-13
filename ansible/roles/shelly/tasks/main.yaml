@@ -13,6 +13,7 @@
   vars:
     shelly_credentials_wifi: false
     shelly_credentials_wifi_fallback: "{{ shelly_wifi_fallback_title | length > 0 }}"
+    shelly_credentials_mqtt: "{{ shelly_mqtt_enabled }}"
 
 - name: Check the device
   ansible.builtin.include_tasks: device.yaml
@@ -79,10 +80,12 @@
       component: cloud
       config:
         enable: "{{ shelly_cloud_enabled | bool }}"
+    # With MQTT on, the next task sets it, with the password
     - method: MQTT.SetConfig
       component: mqtt
       config:
-        enable: "{{ shelly_mqtt_enabled | bool }}"
+        enable: false
+      skip: "{{ shelly_mqtt_enabled | bool }}"
     - method: WiFi.SetConfig
       component: wifi
       config:
@@ -98,7 +101,8 @@
   loop_control:
     label: "{{ item.method }}"
   when: >-
-    item.component in shelly_config.result
+    not item.skip | default(false)
+    and item.component in shelly_config.result
     and shelly_config.result[item.component]
     != shelly_config.result[item.component] | combine(item.config, recursive=True)
   register: shelly_baseline
@@ -118,6 +122,20 @@
   when:
     - shelly_wifi_fallback_title | length > 0
     - shelly_config.result.wifi.sta1.ssid != shelly_wifi_fallback_ssid or not shelly_config.result.wifi.sta1.enable
+  no_log: true
+
+# The password can't be read back: it is set again only when another MQTT setting differs.
+- name: Ensure the device sends its status to Mosquitto
+  shelly_rpc:
+    url: "{{ shelly_url }}"
+    method: MQTT.SetConfig
+    params:
+      config: "{{ shelly_mqtt_config | combine({'pass': shelly_mqtt_password}) }}"
+    password: "{{ shelly_admin_password }}"
+  register: shelly_mqtt
+  when:
+    - shelly_mqtt_enabled | bool
+    - shelly_config.result.mqtt != shelly_config.result.mqtt | combine(shelly_mqtt_config)
   no_log: true
 
 # Plus 2PMs in cover mode have no switch:0; the setting is skipped there.
@@ -197,5 +215,6 @@
   when:
     - shelly_update is skipped
     - shelly_sys_status.result.restart_required | default(false)
+      or (shelly_mqtt.result | default({})).restart_required | default(false)
       or shelly_baseline.results | selectattr('result', 'defined') | map(attribute='result') | select('mapping')
          | selectattr('restart_required') | list | length > 0

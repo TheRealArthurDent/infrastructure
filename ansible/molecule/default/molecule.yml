@@ -63,6 +63,8 @@ provisioner:
         base_grub_cmdline_params: [nvme.max_host_mem_size_mb=0]
         # Like host_vars/deepthought.yaml: NVIDIA's repository (the driver isn't installed in a container)
         nvidia_gpu_enabled: true
+        # Like host_vars/deepthought.yaml: the password of its read-only Mosquitto user, readable by Claude
+        secrets_power_meter: true
         # Like host_vars/testbench.yaml: Claude with Remote Control, its tokens from the secrets role
         claude_agent_enabled: true
         secrets_claude_agent: true

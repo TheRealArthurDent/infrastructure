@@ -176,7 +176,7 @@ def test_unconfigured_database_has_empty_paths(monkeypatch):
 
 SMART_HOME_KEYS = {
     "mosquitto_password", "deconz_vnc_password", "mosquitto_homeassistant_password", "homeassistant_discord_webhook_id",
-    "homeassistant_discord_webhook_token",
+    "homeassistant_discord_webhook_token", "mosquitto_shelly_password", "mosquitto_deepthought_password",
 }
 # The facts of the "Read secrets from KeePass" task -> the condition that switches their lookup on
 SFTP = "'resticprofile' in stack_components and resticprofile_repository_is_sftp"
@@ -206,6 +206,8 @@ LOOKUP_CONDITIONS = {
     "claude_agent_github_token": "secrets_claude_agent | bool",
     "claude_agent_homeassistant_token":
         "secrets_claude_agent | bool and claude_agent_homeassistant | default(true) | bool",
+    # deepthought: its read-only Mosquitto user, for the power readings of its Shelly plug
+    "power_meter_mosquitto_password": "secrets_power_meter | bool",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"
@@ -240,6 +242,10 @@ def test_secrets_only_looks_up_what_the_host_needs():
                         ("paperless_db_password", "paperless_db_title"),
                         ("paperless_admin_password", "paperless_admin_title")):
         assert f"group='Paperless', title={title}" in str(facts[name]), name
+    for name, title in (("mosquitto_shelly_password", "mosquitto shelly"),
+                        ("mosquitto_deepthought_password", "mosquitto deepthought"),
+                        ("power_meter_mosquitto_password", "mosquitto deepthought")):
+        assert f"group='smart-home', title='{title}'" in " ".join(str(facts[name]).split()), name
     assert "group='Monitoring', title=monitoring_grafana_admin_title" in str(
         facts["monitoring_grafana_admin_password"])
     assert "group='GitHub', title=claude_agent_github_title" in " ".join(str(facts["claude_agent_github_token"]).split())
