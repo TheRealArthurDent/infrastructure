@@ -20,6 +20,8 @@
     base_networkmanager_reload: false
     # No GRUB in the test container
     base_grub_update: false
+    # No kernel to build the NVIDIA module for: only the repository
+    nvidia_gpu_install_packages: false
     # No systemd runs in the test container.
     base_atop_manage_service: false
     # The container sees the swap of the machine it runs on (WSL, CI runner), not a Pi's; test_swap_check.py
@@ -94,6 +96,8 @@
   roles:
     - base
     - docker
+    - role: nvidia_gpu
+      when: nvidia_gpu_enabled | default(false) | bool
     - role: backup_target
       when: backup_target_enabled | default(false) | bool
     # What secrets.yaml does with KeePass, here with the dummies; then bootstrap.yaml's check of its files

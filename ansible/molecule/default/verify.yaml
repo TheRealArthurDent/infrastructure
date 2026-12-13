@@ -2142,3 +2142,62 @@
         that: not grub_dropin_file.stat.exists
         fail_msg: dungeon-trixie has a GRUB drop-in, though it sets no base_grub_cmdline_params
       when: is_dungeon
+
+# NVIDIA's repository, where a host has an NVIDIA GPU (deepthought); raspi-trixie stands in for it. The driver itself
+# can't be built in a container: deepthought tests it.
+- name: Verify NVIDIA's apt repository
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    has_gpu: "{{ nvidia_gpu_enabled | default(false) | bool }}"
+  tasks:
+    - name: Read NVIDIA's repository file
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/nvidia-cuda.sources
+      register: nvidia_sources
+      when: has_gpu
+
+    - name: Check the repository is signed by its own keyring
+      vars:
+        sources: "{{ nvidia_sources.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'URIs: https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/' in sources.splitlines()"
+          - "'Suites: /' in sources.splitlines()"
+          - "'Signed-By: /etc/apt/keyrings/nvidia-cuda.asc' in sources.splitlines()"
+        fail_msg: "Unexpected repository file: {{ sources }}"
+      when: has_gpu
+
+    - name: Stat NVIDIA's keyring
+      ansible.builtin.stat:
+        path: /etc/apt/keyrings/nvidia-cuda.asc
+      register: nvidia_keyring
+
+    - name: Check the keyring exists only on a host with a GPU, root-owned and readable
+      ansible.builtin.assert:
+        that: >-
+          (nvidia_keyring.stat.exists and nvidia_keyring.stat.pw_name == 'root' and nvidia_keyring.stat.mode == '0644')
+          if has_gpu else not nvidia_keyring.stat.exists
+        fail_msg: "Unexpected keyring on {{ inventory_hostname }}: {{ nvidia_keyring.stat }}"
+
+    # Proves the pinned key signs the repository: apt refuses an index it can't verify. The apt module can't limit
+    # the update to one source.
+    - name: Update the apt cache from NVIDIA's repository only  # noqa: command-instead-of-module
+      ansible.builtin.command: >-
+        apt-get update -o Dir::Etc::sourcelist=sources.list.d/nvidia-cuda.sources
+        -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+      changed_when: false
+      when: has_gpu
+
+    - name: Look up the driver and the Container Toolkit in the repository
+      ansible.builtin.command: apt-cache policy nvidia-driver-pinning-620 nvidia-driver-cuda nvidia-container-toolkit
+      register: nvidia_policy
+      changed_when: false
+      when: has_gpu
+
+    - name: Check apt finds the packages the role installs
+      ansible.builtin.assert:
+        that: nvidia_policy.stdout is not search('Candidate:\s*\(none\)') and nvidia_policy.stdout_lines | length > 6
+        fail_msg: "apt can't install the NVIDIA packages: {{ nvidia_policy.stdout }}"
+      when: has_gpu

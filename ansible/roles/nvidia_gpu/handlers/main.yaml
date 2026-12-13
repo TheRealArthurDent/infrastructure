@@ -1,0 +1,7 @@
+---
+# The role doesn't reboot. nouveau stays loaded until the next boot, and nvidia only loads then.
+- name: Report that the NVIDIA driver takes effect after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      The NVIDIA driver was installed or changed. Reboot {{ inventory_hostname }} so the kernel loads it instead of
+      nouveau; containers then get the GPU with --device nvidia.com/gpu=all (CDI).

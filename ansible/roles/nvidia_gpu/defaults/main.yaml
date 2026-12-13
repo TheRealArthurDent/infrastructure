@@ -1,0 +1,27 @@
+---
+# NVIDIA's driver (open kernel modules, built by DKMS) and the Container Toolkit, for a host with an NVIDIA GPU on
+# Debian amd64. Only hosts with nvidia_gpu_enabled run the role (bootstrap.yaml).
+nvidia_gpu_enabled: false
+
+# NVIDIA's CUDA repository for the host's Debian release. It carries the driver and the Container Toolkit, so it is the
+# only repository the role adds. Its signing key is pinned by checksum.
+nvidia_gpu_repo_url: >-
+  https://developer.download.nvidia.com/compute/cuda/repos/debian{{ ansible_facts.distribution_major_version }}/x86_64
+nvidia_gpu_repo_key: 8793F200.pub
+nvidia_gpu_repo_key_checksum: sha256:09edb5196bca272c091633d4e04dd6c8f3a07278834868220aa669c895f6cfd7
+
+# The driver branch: NVIDIA's pinning package keeps apt on it, so an upgrade never jumps to a new branch by itself
+nvidia_gpu_driver_branch: 620
+
+# A headless server: the CUDA driver without the X11 tools of nvidia-open. nvidia-kernel-support brings the nouveau
+# blacklist and rebuilds the initramfs. The kernel headers come through the meta package, so DKMS also builds the
+# module for the next kernel.
+nvidia_gpu_packages:
+  - nvidia-driver-pinning-{{ nvidia_gpu_driver_branch }}
+  - linux-headers-amd64
+  - nvidia-kernel-open-dkms
+  - nvidia-driver-cuda
+  - nvidia-container-toolkit
+
+# Off in Molecule: a container has no kernel to build the module for
+nvidia_gpu_install_packages: true
