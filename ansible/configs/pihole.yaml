@@ -106,11 +106,16 @@ pihole_instances:
     groups:
       - name: "Rennknecht"
         comment: "The racing PC"
+      - name: "Adobe"
+        comment: "PC running Adobe Creative Cloud"
 
     clients:
       - client: "192.168.1.114"
         comment: "Rennknecht"
         groups: ["Default", "Rennknecht"]
+      - client: "192.168.1.142"
+        comment: "Adobe Creative Cloud PC"
+        groups: ["Default", "Adobe"]
 
     domains:
       - domain: "cognito-identity.us-east-1.amazonaws.com"
@@ -122,6 +127,26 @@ pihole_instances:
         type: "allow"
         kind: "exact"
         comment: "Push notifications on Android (Firebase), e.g. for the Home Assistant app"
+      - domain: "cc-api-data.adobe.io"
+        type: "allow"
+        kind: "exact"
+        comment: "Adobe Creative Cloud"
+        groups: ["Adobe"]
+      - domain: "cchome.adobe.io"
+        type: "allow"
+        kind: "exact"
+        comment: "Adobe Creative Cloud"
+        groups: ["Adobe"]
+      - domain: "geo2.adobe.com"
+        type: "allow"
+        kind: "exact"
+        comment: "Adobe Creative Cloud"
+        groups: ["Adobe"]
+      - domain: "assets.adobedtm.com"
+        type: "allow"
+        kind: "exact"
+        comment: "Adobe Creative Cloud"
+        groups: ["Adobe"]
 
   # Egress filter for the containers on the outbound network (smart-home, healthmonitor, Paperless): it
   # denies everything and allows only what they need (raspberry#293). The containers use it as their DNS server.
