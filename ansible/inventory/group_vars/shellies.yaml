@@ -6,7 +6,8 @@ ansible_become: false
 # Per device: mac (12 hex digits, upper case, without colons) and, optionally, name (default: the inventory name)
 # wifi_fallback (title of the KeePass entry in the group Shelly with a second WLAN; user name: SSID) and
 # eco_mode (default: true) and initial_state (state of the switch after power on: "on", "off", "restore_last",
-# "match_input"; default: "restore_last") and profile (two-relay devices: switch or cover; default: switch).
+# "match_input"; default: "restore_last") and profile (two-relay devices: switch or cover; default: switch) and mqtt
+# (true: send the status to raspi's Mosquitto, read-only for others; default: false).
 # The playbooks check the MAC before they change anything, so a mixed-up address never configures another device.
 # An empty MAC stops the run and names the MAC found: check it (label, access point name) and enter it here.
 shelly_devices:
@@ -31,4 +32,6 @@ shelly_devices:
     profile: cover
   shelly-plug-testbench:
     mac: 0892725D18B0
+    # deepthought reads its power readings (read-only Mosquitto user)
+    mqtt: true
     wifi_fallback: WLAN-Keller

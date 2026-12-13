@@ -29,6 +29,8 @@ SECRET_FILES = (
     "/etc/docker/smart-home/secrets/deconz_vnc_password",
     "/etc/docker/smart-home/secrets/mosquitto_password",
     "/etc/docker/smart-home/secrets/mosquitto_homeassistant_password",
+    "/etc/docker/smart-home/secrets/mosquitto_shelly_password",
+    "/etc/docker/smart-home/secrets/mosquitto_deepthought_password",
     "/etc/docker/smart-home/secrets/homeassistant_secrets.yaml",
     "/etc/docker/opencloud/secrets/admin_password",
 )
@@ -75,7 +77,7 @@ def secrets_tasks(out):
 
 # KeePass entries the secrets role writes into secret files; the VNC one takes fewer characters.
 GENERAL = ["pihole", "outbound", "webhook_id", "webhook_token", "restic", "mosquitto",
-           "mosquitto_homeassistant", "opencloud", "ha_webhook_id",
+           "mosquitto_homeassistant", "mosquitto_shelly", "mosquitto_deepthought", "opencloud", "ha_webhook_id",
            "ha_webhook_token"]
 SPECIAL = {"vnc": AWKWARD_VNC}
 # Three runs give every awkward value at least one general entry.
@@ -115,6 +117,8 @@ def make_kdbx(path, values):
     smart_home = group("smart-home")
     entry(smart_home, "mosquitto", values["mosquitto"])
     entry(smart_home, "mosquitto homeassistant", values["mosquitto_homeassistant"])
+    entry(smart_home, "mosquitto shelly", values["mosquitto_shelly"])
+    entry(smart_home, "mosquitto deepthought", values["mosquitto_deepthought"])
     entry(group("deconz - Phoscon-GW", smart_home), "Deconz VNC", values["vnc"])
     entry(group("OpenCloud"), defaults["opencloud_admin_title"], values["opencloud"])
     kp.save()
@@ -189,6 +193,8 @@ def test_awkward_keepass_values_reach_compose_unchanged(tmp_path, offset):
     assert read("smart-home_secrets_deconz_vnc_password") == values["vnc"]
     assert read("smart-home_secrets_mosquitto_password") == values["mosquitto"]
     assert read("smart-home_secrets_mosquitto_homeassistant_password") == values["mosquitto_homeassistant"]
+    assert read("smart-home_secrets_mosquitto_shelly_password") == values["mosquitto_shelly"]
+    assert read("smart-home_secrets_mosquitto_deepthought_password") == values["mosquitto_deepthought"]
     assert yaml.safe_load(read("smart-home_secrets_homeassistant_secrets.yaml")) == {
         "discord_webhook_url":
             f"https://discord.com/api/webhooks/{values['ha_webhook_id']}/{values['ha_webhook_token']}"}

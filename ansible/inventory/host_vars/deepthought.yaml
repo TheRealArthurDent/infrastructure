@@ -25,6 +25,9 @@ base_grub_cmdline_params:
 # The RTX 3060 for the local LLMs: NVIDIA's driver and Container Toolkit (nvidia_gpu role)
 nvidia_gpu_enabled: true
 
+# The power readings of its Shelly plug (shelly-plug-testbench), through a read-only Mosquitto user on raspi
+secrets_power_meter: true
+
 # Nothing on the host worth a local snapshot; models and containers can be fetched again
 base_rsnapshot_enabled: false
 

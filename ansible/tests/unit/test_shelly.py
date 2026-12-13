@@ -28,6 +28,7 @@ WIFI_SSID = "home-wlan"
 WIFI_PASSWORD = "LEAKCANARY-wifi pa'ss\"word"
 FALLBACK_SSID = "cellar-wlan"
 FALLBACK_PASSWORD = "LEAKCANARY-cellar {{ y }}"
+MQTT_PASSWORD = "LEAKCANARY-mqtt $x{{ z }} #m"
 NONCE = "AAAAAABn0ncE"
 KEEPASS_PASSWORD = "keepass-master"
 READ_METHODS = ("Shelly.GetDeviceInfo", "Shelly.GetConfig", "Sys.GetStatus", "WiFi.GetStatus", "WiFi.GetConfig")
@@ -43,7 +44,9 @@ def factory_config():
                 "location": {"tz": None, "lat": None, "lon": None},
                 "sntp": {"server": "time.google.com"}, "cfg_rev": 0},
         "cloud": {"enable": True, "server": "iot.shelly.cloud:6012/jrpc"},
-        "mqtt": {"enable": False, "server": None, "user": None, "topic_prefix": DEVICE_ID},
+        "mqtt": {"enable": False, "server": None, "client_id": DEVICE_ID, "user": None, "ssl_ca": None,
+                 "topic_prefix": DEVICE_ID, "rpc_ntf": True, "status_ntf": False, "use_client_cert": False,
+                 "enable_rpc": True, "enable_control": True},
         "wifi": {"ap": {"ssid": "ShellyPlugMG3-AABBCCDDEEFF", "is_open": True, "enable": True},
                  "sta": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"},
                  "sta1": {"ssid": None, "is_open": False, "enable": False, "ipv4mode": "dhcp"}},
@@ -58,6 +61,7 @@ class FakeShelly:
         self.ha1 = None
         self.wifi_password = None
         self.wifi_fallback_password = None
+        self.mqtt_password = None
         self.updates = {}
         self.version = "1.5.0"
         # Calls until a started firmware update has been installed (None: no update running, -1: it never finishes)
@@ -163,6 +167,8 @@ class FakeShelly:
                     if section == "sta1":
                         self.wifi_fallback_password = update[section]["pass"]
                     del update[section]["pass"]
+            if component == "mqtt" and "pass" in update:
+                self.mqtt_password = update.pop("pass")
             unknown = self._unknown_keys(self.config[component], update)
             if unknown:
                 raise ValueError(f"unknown keys {unknown}")
@@ -249,7 +255,7 @@ def run(device, tmp_path):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
 
-    def _run(playbook, *args, mac=MAC, password=PASSWORD, limit=HOST, keepass=None, fallback=False):
+    def _run(playbook, *args, mac=MAC, password=PASSWORD, limit=HOST, keepass=None, fallback=False, mqtt=False):
         extra_vars = tmp_path / "extra_vars.yaml"
         values = {"shelly_url": url, "shelly_onboard_url": url, "shelly_mac": mac,
                   "shelly_wifi_retries": 2, "shelly_wifi_delay": 0,
@@ -267,8 +273,10 @@ def run(device, tmp_path):
             if fallback:
                 secrets.update({"shelly_wifi_fallback_ssid": FALLBACK_SSID,
                                 "shelly_wifi_fallback_password": FALLBACK_PASSWORD})
+            if mqtt:
+                secrets["shelly_mqtt_password"] = MQTT_PASSWORD
         # The test plug's entry in the inventory has more settings; the tests add them only where they need them.
-        values["shelly_devices"] = {HOST: {"mac": mac}}
+        values["shelly_devices"] = {HOST: {"mac": mac, **({"mqtt": True} if mqtt else {})}}
         values["shelly_wifi_fallback_title"] = "WLAN-Keller" if fallback else ""
         extra_vars.write_text(json.dumps(values)[:-1] + "".join(
             f", {name}: !unsafe {json.dumps(value)}" for name, value in secrets.items()) + "}")
@@ -567,6 +575,59 @@ def test_the_test_plug_has_the_cellar_wlan_as_its_second():
     assert shelly_vars()["shelly_devices"][HOST]["wifi_fallback"] == "WLAN-Keller"
 
 
+def test_a_device_entry_sends_the_status_to_mosquitto_read_only(run, device):
+    device.provision()
+    result = run("setup-shelly.yaml", mqtt=True)
+    assert result.returncode == 0, output(result)
+    mqtt = device.config["mqtt"]
+    assert mqtt["enable"] is True
+    assert mqtt["server"] == "192.168.1.2:1883"
+    assert mqtt["user"] == "shelly"
+    assert device.mqtt_password == MQTT_PASSWORD
+    assert mqtt["client_id"] == HOST
+    assert mqtt["topic_prefix"] == HOST
+    assert mqtt["status_ntf"] is True
+    # Nobody switches the device through the broker
+    assert mqtt["enable_control"] is False
+    assert mqtt["enable_rpc"] is False
+    assert mqtt["rpc_ntf"] is False
+    # MQTT settings take effect after a restart
+    assert ("Shelly.Reboot", {}) in device.calls
+    assert "LEAKCANARY" not in result.stdout + result.stderr
+
+
+def test_mqtt_twice_changes_nothing(run, device):
+    device.provision()
+    assert run("setup-shelly.yaml", mqtt=True).returncode == 0
+    device.calls.clear()
+    result = run("setup-shelly.yaml", mqtt=True)
+    assert result.returncode == 0, output(result)
+    assert device.set_calls() == []
+    assert changed(result) == 0
+
+
+def test_a_device_without_mqtt_entry_keeps_mqtt_off(run, device):
+    device.provision()
+    device.config["mqtt"].update({"enable": True, "server": "192.168.1.2:1883"})
+    result = run("setup-shelly.yaml")
+    assert result.returncode == 0, output(result)
+    assert device.config["mqtt"]["enable"] is False
+    assert device.mqtt_password is None
+
+
+def test_the_mqtt_password_comes_from_keepass(run, device, keepass):
+    device.provision()
+    result = run("setup-shelly.yaml", keepass=keepass, mqtt=True)
+    assert result.returncode == 0, output(result)
+    assert device.mqtt_password == MQTT_PASSWORD
+    assert "LEAKCANARY" not in result.stdout + result.stderr
+
+
+def test_only_the_test_plug_sends_to_mosquitto():
+    devices = shelly_vars()["shelly_devices"]
+    assert [name for name, entry in devices.items() if entry.get("mqtt")] == [HOST]
+
+
 def test_baseline_switches_eco_mode_on(run, device):
     device.provision()
     device.config["sys"]["device"]["eco_mode"] = False
@@ -716,9 +777,10 @@ def test_a_firmware_update_that_does_not_finish_fails_the_run(run, device):
 
 @pytest.mark.parametrize("playbook", ["onboard-shelly.yaml", "setup-shelly.yaml"])
 def test_no_secret_reaches_the_log(run, device, playbook):
-    if playbook == "setup-shelly.yaml":
+    setup = playbook == "setup-shelly.yaml"
+    if setup:
         device.provision(timezone=None)
-    result = run(playbook, "-vvv", "--diff")
+    result = run(playbook, "-vvv", "--diff", mqtt=setup)
     assert result.returncode == 0, output(result)
     assert "LEAKCANARY" not in result.stdout + result.stderr
     assert sha256(f"admin:{DEVICE_ID}:{PASSWORD}") not in result.stdout + result.stderr
@@ -732,6 +794,7 @@ def keepass(tmp_path):
     kp.add_entry(group, "admin", "admin", PASSWORD)
     kp.add_entry(group, "WLAN", WIFI_SSID, WIFI_PASSWORD)
     kp.add_entry(group, "WLAN-Keller", FALLBACK_SSID, FALLBACK_PASSWORD)
+    kp.add_entry(kp.add_group(kp.root_group, "smart-home"), "mosquitto shelly", "shelly", MQTT_PASSWORD)
     kp.save()
     return path
 

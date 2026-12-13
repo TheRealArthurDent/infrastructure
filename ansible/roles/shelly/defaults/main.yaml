@@ -27,7 +27,22 @@ shelly_restart_delay: 2
 shelly_eco_mode: "{{ (shelly_devices[inventory_hostname] | default({})).eco_mode | default(true) }}"
 shelly_sntp_server: time.google.com
 shelly_cloud_enabled: false
-shelly_mqtt_enabled: false
+# MQTT only where the device's entry says mqtt: true (the test plug, whose power readings deepthought reads): the
+# device sends its status to raspi's Mosquitto under <inventory name>/, as the broker user shelly. RPC and control
+# over MQTT stay off, so nothing switches the device through the broker.
+shelly_mqtt_enabled: "{{ (shelly_devices[inventory_hostname] | default({})).mqtt | default(false) }}"
+shelly_mqtt_server: "{{ hostvars['raspi']['ansible_host'] }}:1883"
+shelly_mqtt_user: shelly
+shelly_mqtt_config:
+  enable: true
+  server: "{{ shelly_mqtt_server }}"
+  client_id: "{{ inventory_hostname }}"
+  user: "{{ shelly_mqtt_user }}"
+  topic_prefix: "{{ inventory_hostname }}"
+  status_ntf: true
+  rpc_ntf: false
+  enable_rpc: false
+  enable_control: false
 # Bluetooth (its RPC channel; before firmware 2.0 also BLE itself); provisioning with the Shelly app needs it
 shelly_bluetooth_enabled: false
 # Install an available stable firmware (restarts the device); with -e shelly_firmware_update=false it is only reported.
@@ -46,3 +61,7 @@ shelly_wifi_delay: 2
 shelly_keepass_group: Shelly
 shelly_keepass_admin_title: admin
 shelly_keepass_wifi_title: WLAN
+# The broker user's password: the same entry the secrets role writes Mosquitto's password file from. Give
+# shelly_mqtt_password as an extra var to run without KeePass.
+shelly_keepass_mqtt_group: smart-home
+shelly_keepass_mqtt_title: mosquitto shelly

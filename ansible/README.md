@@ -145,6 +145,8 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench` | `Backup/Dungeon` | field `ssh-port`: dungeon's ssh port for the sftp backup target |
 | `raspberry`, `testbench` | `smart-home/mosquitto` | password of the devices' Mosquitto user `mosquitto` |
 | `raspberry`, `testbench` | `smart-home/mosquitto homeassistant` | password of Home Assistant's Mosquitto user `homeassistant` |
+| `raspberry`, `testbench` | `smart-home/mosquitto shelly` | password of the Mosquitto user `shelly`, which the Shellies with `mqtt: true` send their status as (`setup-shelly.yaml` reads it from `raspberry`) |
+| `raspberry`, `testbench`, `deepthought` | `smart-home/mosquitto deepthought` | password of deepthought's read-only Mosquitto user `deepthought` (the test plug's power readings); the same value in all three, on deepthought only with `secrets_power_meter` |
 | `raspberry`, `testbench` | `smart-home/deconz - Phoscon-GW/Deconz VNC` | password of deCONZ' VNC |
 | `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (`discord_webhook_url` in its `secrets.yaml`) |
 | `raspberry` | `Shelly/admin` | password of the Shelly devices' user `admin` (`onboard-shelly.yaml`, `setup-shelly.yaml`) |
@@ -169,7 +171,7 @@ Group/title, with the fields the roles read:
 
 Every host reads the same entry names from its own database, and only the entries of the parts it runs
 (`stack_components`, `secrets_smart_home_env`, `secrets_opencloud`, `secrets_paperless`,
-`secrets_claude_agent`). dungeon's database
+`secrets_claude_agent`, `secrets_power_meter`). dungeon's database
 holds nothing of the smart-home stack and no restic key pair (its repository is local). The titles of the Discord,
 restic, OpenCloud and Paperless entries are host variables (`discord_docker_webhook_title`,
 `discord_monitoring_webhook_title`, `resticprofile_ssh_key_title`, `resticprofile_passphrase_title`,
@@ -408,7 +410,9 @@ until the device runs it; `-e shelly_firmware_update=false` only reports it. A d
 `wifi_fallback` (the title of a KeePass entry in the group `Shelly`) gets that WLAN as its second one (`sta1`); on
 the others, `sta1` is left alone. After power on, a switch restores its last state; `initial_state` in the entry
 sets another one (e.g. `"on"`). The baseline values (time zone, NTP server, eco mode, cloud, MQTT, Bluetooth) are the
-`shelly_*` defaults in `roles/shelly/defaults/main.yaml`; per device, `eco_mode: false` switches eco mode off.
+`shelly_*` defaults in `roles/shelly/defaults/main.yaml`; per device, `eco_mode: false` switches eco mode off, and
+`mqtt: true` makes the device send its status to raspi's Mosquitto (user `shelly`, topics below its inventory name;
+RPC and control over MQTT stay off). deepthought reads the test plug's power from there with a read-only user.
 A two-relay device (Plus 2PM) runs the profile of its entry, `switch` (default) or `cover` for a shutter; a change
 restarts the device and drops its webhooks and schedules.
 
