@@ -2245,3 +2245,42 @@
         quiet: true
       when: has_power_meter
       no_log: true
+
+# Wake-on-LAN on the wired interface, where a host is woken over the network (deepthought); raspi-trixie stands in
+- name: Verify Wake-on-LAN
+  hosts: all
+  become: true
+  gather_facts: true
+  gather_subset: [network]
+  vars:
+    has_wol: "{{ base_wake_on_lan | default(false) | bool }}"
+  tasks:
+    - name: Read the Wake-on-LAN link file
+      ansible.builtin.slurp:
+        src: /etc/systemd/network/10-wake-on-lan.link
+      register: wol_link
+      when: has_wol
+
+    - name: Check it matches the wired interface and keeps the default naming
+      vars:
+        lines: "{{ (wol_link.content | b64decode).splitlines() }}"
+      ansible.builtin.assert:
+        that:
+          - "'MACAddress=' ~ ansible_facts['default_ipv4']['macaddress'] in lines"
+          - "'WakeOnLan=magic' in lines"
+          - "'NamePolicy=keep kernel database onboard slot path' in lines"
+          - "'MACAddressPolicy=persistent' in lines"
+        fail_msg: "Unexpected link file: {{ lines }}"
+      when: has_wol
+
+    - name: Stat the Wake-on-LAN link file
+      ansible.builtin.stat:
+        path: /etc/systemd/network/10-wake-on-lan.link
+      register: wol_link_file
+
+    - name: Check the link file exists only where Wake-on-LAN is on, root-owned
+      ansible.builtin.assert:
+        that: >-
+          (wol_link_file.stat.exists and wol_link_file.stat.pw_name == 'root' and wol_link_file.stat.mode == '0644')
+          if has_wol else not wol_link_file.stat.exists
+        fail_msg: "Unexpected /etc/systemd/network/10-wake-on-lan.link: {{ wol_link_file.stat }}"

@@ -65,6 +65,8 @@ provisioner:
         nvidia_gpu_enabled: true
         # Like host_vars/deepthought.yaml: the password of its read-only Mosquitto user, readable by Claude
         secrets_power_meter: true
+        # Like host_vars/deepthought.yaml: Wake-on-LAN on the wired interface
+        base_wake_on_lan: true
         # Like host_vars/testbench.yaml: Claude with Remote Control, its tokens from the secrets role
         claude_agent_enabled: true
         secrets_claude_agent: true
