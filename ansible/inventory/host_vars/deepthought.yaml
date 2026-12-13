@@ -7,6 +7,8 @@ dhparameter_bits: 4096
 
 # Its own KeePass database, with the entry names of the others; for now only Claude's GitHub token
 keepass_database: deepthought
+# No smart-home stack on the host: no smart-home secrets
+secrets_smart_home_env: false
 
 # No Pi-hole on the host and no NetworkManager (the netinst image configures the network with ifupdown): the host
 # resolves through the DHCP server, the containers through raspi's Pi-hole, like dungeon's

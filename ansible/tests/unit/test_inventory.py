@@ -55,6 +55,7 @@ EXPECTED = {
         "ansible_become": True,
         "dhparameter_bits": 4096,
         "keepass_database": "deepthought",
+        "secrets_smart_home_env": False,
         "base_dns_fallback_enabled": False,
         "docker_daemon_dns": ["192.168.1.2"],
         "base_rsnapshot_enabled": False,
