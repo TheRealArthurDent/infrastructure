@@ -36,7 +36,7 @@ Contents:
 | Playbook | What it does |
 | --- | --- |
 | `secrets.yaml` | Role `secrets`: writes the host's secret files from its KeePass database (`.env` files and Compose secrets under `/etc/docker/`, the restic key pairs, the API passwords `setup-pihole.yaml` and `setup-grafana.yaml` read, and `secrets/host_values.json` with the few host values that stay out of the repo). Besides `check-certificates.yaml` the only playbook that opens KeePass: run it from the machine with the databases on a new host and whenever an entry changes, then `bootstrap.yaml --tags stack` |
-| `bootstrap.yaml` | Roles `ssh`, `base`, `docker`, `secrets_check`, `argon_fan` (raspi only), `backup_target` (dungeon only), `claude_agent` (testbench only), `stack`: SSH port and key-only login, a check that the host has at least `base_swap_min_mb` (1024) MB of swap, DNS fallback while Pi-hole is down, memory cgroup on the kernel command line, packages, sysctl, sudoers, rsnapshot cron, the `atop` recorder (`sudo atop -r /var/log/atop/atop_YYYYMMDD` replays a day, `t`/`T` step through the samples, `b` jumps to a time), Docker, fan control of the Argon ONE V2 case, [Claude Code with Remote Control](#claude-on-testbench), a check that every secret file `secrets.yaml` writes is there (owner and mode included; otherwise it stops with a hint to run `secrets.yaml`), nginx/resticprofile config, docker networks, `docker compose up` (tag `stack` for the stack alone) |
+| `bootstrap.yaml` | Roles `ssh`, `base`, `docker`, `secrets_check`, `argon_fan` (raspi only), `backup_target` (dungeon only), `claude_agent` (testbench and deepthought), `stack`: SSH port and key-only login, a check that the host has at least `base_swap_min_mb` (1024) MB of swap, DNS fallback while Pi-hole is down, memory cgroup on the kernel command line, packages, sysctl, sudoers, rsnapshot cron, the `atop` recorder (`sudo atop -r /var/log/atop/atop_YYYYMMDD` replays a day, `t`/`T` step through the samples, `b` jumps to a time), Docker, fan control of the Argon ONE V2 case, [Claude Code with Remote Control](#claude-on-testbench), a check that every secret file `secrets.yaml` writes is there (owner and mode included; otherwise it stops with a hint to run `secrets.yaml`), nginx/resticprofile config, docker networks, `docker compose up` (tag `stack` for the stack alone) |
 | `update.yaml` | `apt dist-upgrade` with autoremove; reports when the host needs a reboot. Run on purpose, `bootstrap.yaml` doesn't upgrade packages (raspberry#237) |
 | `check-certificates.yaml` | Copies the root CA from KeePass to the host and into its system trust store, renews `/etc/docker/infrastructure/nginx/<host>.pem` when it expires within 30 days or isn't signed by that CA, restarts nginx and the containers labelled `root-ca.restart-on-change=true` when the root CA changes. Stops on an expired root CA, warns 400 days before it expires, and never issues a host certificate that outlives the root |
 | `setup-pihole.yaml` | Syncs A records, CNAME records, block lists, groups, clients and domains from `configs/pihole.yaml` through the Pi-hole REST API |
@@ -55,6 +55,7 @@ Defined in `inventory/hosts.yaml`, which only says how to reach each host. Setti
 | `raspi` | 192.168.1.2 | 1357 | `smarthome` (production) |
 | `dungeon` | 192.168.1.5 | 1359 | `dragon` (production: private cloud and backup target) |
 | `testbench` | 192.168.1.7 | 4242 | `testuser` |
+| `deepthought` | 192.168.1.8 | 4243 | `marvin` (PC for local LLMs, Debian on amd64; Claude rolls out to it) |
 
 > All playbooks target `hosts: all` and refuse to run without `--limit <host>`, so a forgotten `--limit`
 > never reaches `raspi` by accident.
@@ -96,7 +97,7 @@ entry per database in `local_keepass_databases`:
 
 ```sh
 cp inventory/group_vars/all/local.example.yaml inventory/group_vars/all/local.yaml
-# then edit the db and key paths of raspberry, dungeon, testbench and ca in local_keepass_databases,
+# then edit the db and key paths of raspberry, dungeon, testbench, deepthought and ca in local_keepass_databases,
 # and local_root_ca_cert
 ```
 
@@ -111,7 +112,7 @@ available offline (right click in Explorer).
 
 The master password of each database is asked for at the start of each run, unless it is set in the environment:
 `KEEPASS_PASSWORD` for `raspberry`, `KEEPASS_PASSWORD_<NAME>` for the others (`KEEPASS_PASSWORD_DUNGEON`,
-`KEEPASS_PASSWORD_TESTBENCH`, `KEEPASS_PASSWORD_CA`). On WSL,
+`KEEPASS_PASSWORD_TESTBENCH`, `KEEPASS_PASSWORD_DEEPTHOUGHT`, `KEEPASS_PASSWORD_CA`). On WSL,
 `bin/with-keepass` sets them from Windows Credential Manager, so runs need no prompt. Variables that are already set
 stay as they are.
 
@@ -163,8 +164,8 @@ Group/title, with the fields the roles read:
 | `dungeon` | `Monitoring/Grafana admin` | password of the monitoring Grafana's user `admin` (only the host running the `monitoring` component) |
 | `raspberry`, `testbench`, `dungeon` | `Monitoring/Metrics writer <host>` | password of the host's monitoring agent for the write path (`Metrics writer raspi` in raspberry, and so on; only hosts running `monitoring_agent`) |
 | `dungeon` | `Monitoring/Metrics writer <host>` for every host in `monitoring_writers` | the same passwords, copied from the other hosts' databases: the central host writes their hashes into nginx' password file |
-| `testbench` | `GitHub/Claude agent` | password: the GitHub token of Claude on testbench (`GH_TOKEN`; only hosts with `secrets_claude_agent`) |
-| `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`) |
+| `testbench`, `deepthought` | `GitHub/Claude agent` | password: the GitHub token of Claude on the host (`GH_TOKEN`; only hosts with `secrets_claude_agent`) |
+| `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`; not on hosts with `claude_agent_homeassistant: false`) |
 
 Every host reads the same entry names from its own database, and only the entries of the parts it runs
 (`stack_components`, `secrets_smart_home_env`, `secrets_opencloud`, `secrets_paperless`,
@@ -319,8 +320,8 @@ replace it:
 
 ## Claude on testbench
 
-The `claude_agent` role (hosts with `claude_agent_enabled`, only testbench) runs Claude Code with Remote Control, so a
-session on testbench can be started from the Claude app:
+The `claude_agent` role (hosts with `claude_agent_enabled`: testbench and deepthought) runs Claude Code
+with Remote Control, so a session on the host can be started from the Claude app. On testbench:
 
 - the user `claude` (UID 1500, no password, no sudo, not in `docker`) with `~/src` as the sessions' working directory;
 - its own ssh key, accepted by the deploy user (`testuser`) from testbench itself only, so the playbooks in a session
@@ -342,6 +343,12 @@ session on testbench can be started from the Claude app:
   `managed-mcp.json`: it would take every other MCP server from the sessions, the tools they report back with included;
 - the Docker API, read-only, through `docker_socket_proxy` on `127.0.0.1:2375` (`docker_socket_proxy_host_port`,
   `DOCKER_HOST` in the service's environment), including the containers' logs (`docker_socket_proxy_allow_logs`).
+
+deepthought gets the same, with `deepthought` in place of `testbench` and `marvin` as the deploy user, but without
+Home Assistant (`claude_agent_homeassistant: false`): no `ha-mcp`, and its database holds only the GitHub token. Of the
+stack it runs only `docker_socket_proxy`; it has no NetworkManager and no Pi-hole of its own
+(`base_dns_fallback_enabled: false`), and it is the one host on amd64. Its NVMe SSD gets no Host Memory Buffer
+(`base_grub_cmdline_params`, a GRUB drop-in): with one, the SSD's firmware corrupted memory and the file system.
 
 Setup, once the KeePass entries are in the `testbench` database:
 

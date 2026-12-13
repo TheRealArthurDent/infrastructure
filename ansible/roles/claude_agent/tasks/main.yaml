@@ -170,20 +170,23 @@
     name: "ha-mcp=={{ claude_agent_ha_mcp_version }}"
     virtualenv: "{{ claude_agent_ha_mcp_dir }}/{{ claude_agent_ha_mcp_version }}"
     virtualenv_command: python3 -m venv
+  when: claude_agent_homeassistant | bool
 
 - name: Find the installed ha-mcp versions
   ansible.builtin.find:
     paths: "{{ claude_agent_ha_mcp_dir }}"
     file_type: directory
   register: claude_agent_ha_mcp_installed
+  when: claude_agent_homeassistant | bool
 
 - name: Remove the other ha-mcp versions
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop: >-
-    {{ claude_agent_ha_mcp_installed.files | map(attribute='path')
+    {{ claude_agent_ha_mcp_installed.files | default([]) | map(attribute='path')
        | reject('equalto', claude_agent_ha_mcp_dir ~ '/' ~ claude_agent_ha_mcp_version) | list }}
+  when: claude_agent_homeassistant | bool
 
 - name: Ensure Claude Code's managed config directory exists
   ansible.builtin.file:
@@ -216,6 +219,7 @@
     owner: root
     group: root
     mode: '0755'
+  when: claude_agent_homeassistant | bool
 
 - name: Ensure claude knows the Home Assistant MCP server
   ansible.builtin.include_tasks:
@@ -223,7 +227,9 @@
     apply:
       become: true
       become_user: "{{ claude_agent_user }}"
-  when: not (ansible_check_mode and (claude_agent_packages is changed or claude_agent_account is changed))
+  when:
+    - claude_agent_homeassistant | bool
+    - not (ansible_check_mode and (claude_agent_packages is changed or claude_agent_account is changed))
 
 - name: Ensure the configuration directory exists
   ansible.builtin.file:

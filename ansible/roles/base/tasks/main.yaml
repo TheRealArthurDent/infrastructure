@@ -21,6 +21,7 @@
     group: root
     mode: '0644'
   notify: Reload NetworkManager
+  when: base_dns_fallback_enabled | bool
 
 - name: Flush handlers so apt resolves through the new DNS config
   ansible.builtin.meta: flush_handlers

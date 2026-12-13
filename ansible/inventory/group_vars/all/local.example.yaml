@@ -14,6 +14,9 @@ local_keepass_databases:
   testbench:
     db: /mnt/c/Users/<you>/My Drive/KeePass/Testbench.kdbx
     key: ~/.keepass/testbench.key
+  deepthought:
+    db: /mnt/c/Users/<you>/My Drive/KeePass/Deepthought.kdbx
+    key: ~/.keepass/deepthought.key
   ca:
     db: /mnt/c/Users/<you>/My Drive/KeePass/CA.kdbx
     key: ~/.keepass/ca.key

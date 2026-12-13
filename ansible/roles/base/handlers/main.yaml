@@ -18,3 +18,15 @@
     msg: >-
       {{ base_kernel_cmdline_file }} changed. Reboot {{ inventory_hostname }} when it suits you, so the kernel
       enables the memory cgroup and Docker applies the containers' memory limits.
+
+# Only where GRUB is installed: a Pi has none (the drop-in is absent there and stays absent)
+- name: Update GRUB
+  ansible.builtin.command: update-grub
+  changed_when: true
+  when: base_grub_update | bool
+
+- name: Report that the GRUB kernel parameters take effect after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      The kernel parameters in /etc/default/grub.d/90-base.cfg changed. Reboot {{ inventory_hostname }} when it suits
+      you, so the kernel boots with them.

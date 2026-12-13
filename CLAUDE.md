@@ -2,7 +2,7 @@
 
 Docker-based smart home stack (nginx reverse proxy, Pi-hole ×2, unbound, portainer, resticprofile backups,
 container health monitoring) for the Raspberry Pis `raspi`, `dungeon` and `testbench`, running Debian/Raspberry Pi OS
-trixie (arm64).
+trixie (arm64), plus the host setup of `deepthought` (Debian trixie, amd64).
 
 ## State of the repo
 
@@ -41,8 +41,8 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
   (`templates/docker-compose.yaml.j2`); `stack` merges them, restores and runs `docker compose up`.
   `stack_components` (default: all but `monitoring`) switches them per host in `host_vars`: raspi and testbench run
   the default, dungeon all but `pihole`, plus `monitoring`. The host role `backup_target` (dungeon only) mounts the
-  backup SSD and creates the `restic` user. The host role `claude_agent` (testbench only) installs Claude Code with
-  Remote Control as the user `claude` (pinned version, Renovate).
+  backup SSD and creates the `restic` user. The host role `claude_agent` (testbench and deepthought) installs Claude
+  Code with Remote Control as the user `claude` (pinned version, Renovate).
 - `ansible/molecule/default/` – container-based role tests
 - `ansible/tests/unit/` – pytest tests (KeePass lookup, `--limit` guard, templates, Claude hook, rulesets,
   repo settings, repo hygiene)
@@ -57,6 +57,7 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
 | `raspi` (192.168.1.2) | **Production** smart home. Only the user runs anything against it; hand them the commands. |
 | `dungeon` (192.168.1.5, ssh port 1359, user `dragon`) | **Production** private cloud and backup target (the SSD at `/media/backup` holds the restic repositories of raspi, dungeon and testbench). Only the user runs anything against it; hand them the commands. |
 | `testbench` (192.168.1.7) | Test Pi for real integration runs, done by the user from the home network: propose the commands (`--check --diff`, real run, second run with `changed=0`). |
+| `deepthought` (192.168.1.8, ssh port 4243, user `marvin`) | The PC for local LLMs (Debian on amd64, RTX 3060). Only host setup and Claude come from here (no Pi-hole, NetworkManager or Home Assistant); its LLM stack lives in a repository of its own. Claude rolls out to it itself. |
 
 Always pass `--limit <host>` (the Shelly playbooks need none and then run against every device). Before a real run, do
 `--check --diff` first.

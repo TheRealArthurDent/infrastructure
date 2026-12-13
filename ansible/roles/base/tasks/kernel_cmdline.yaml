@@ -20,3 +20,33 @@
     label: "{{ item }}"
   when: base_kernel_cmdline_stat.stat.exists
   notify: Report that the kernel command line takes effect after a reboot
+
+# On a host with GRUB, a drop-in appends the parameters; grub-mkconfig reads /etc/default/grub.d/*.cfg after
+# /etc/default/grub, so the distribution's defaults stay as they are.
+- name: Ensure the GRUB drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/default/grub.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: base_grub_cmdline_params | length > 0
+
+- name: Ensure GRUB passes the kernel parameters
+  ansible.builtin.template:
+    src: etc/default/grub.d/90-base.cfg.j2
+    dest: /etc/default/grub.d/90-base.cfg
+    owner: root
+    group: root
+    mode: '0644'
+  when: base_grub_cmdline_params | length > 0
+  notify:
+    - Update GRUB
+    - Report that the GRUB kernel parameters take effect after a reboot
+
+- name: Ensure no GRUB drop-in is left without parameters
+  ansible.builtin.file:
+    path: /etc/default/grub.d/90-base.cfg
+    state: absent
+  when: base_grub_cmdline_params | length == 0
+  notify: Update GRUB

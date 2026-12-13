@@ -2105,3 +2105,40 @@
       vars:
         proxy: "{{ (claude_compose.content | b64decode | from_yaml).services['docker-socket-proxy'] }}"
       when: has_claude
+
+# Kernel parameters through GRUB, where the host boots with it (deepthought); raspi-trixie stands in for it
+- name: Verify the GRUB kernel parameters
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    is_dungeon: "{{ backup_target_enabled | default(false) | bool }}"
+  tasks:
+    - name: Read the GRUB drop-in of the base role
+      ansible.builtin.slurp:
+        src: /etc/default/grub.d/90-base.cfg
+      register: grub_dropin
+      when: not is_dungeon
+
+    - name: Check the GRUB drop-in appends the kernel parameters
+      vars:
+        config: "{{ grub_dropin.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - >-
+            'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT nvme.max_host_mem_size_mb=0"'
+            in config.splitlines()
+        fail_msg: "Unexpected GRUB drop-in: {{ config }}"
+      when: not is_dungeon
+
+    - name: Stat the GRUB drop-in on a host without GRUB parameters
+      ansible.builtin.stat:
+        path: /etc/default/grub.d/90-base.cfg
+      register: grub_dropin_file
+      when: is_dungeon
+
+    - name: Check a host without GRUB parameters gets no drop-in
+      ansible.builtin.assert:
+        that: not grub_dropin_file.stat.exists
+        fail_msg: dungeon-trixie has a GRUB drop-in, though it sets no base_grub_cmdline_params
+      when: is_dungeon

@@ -1,0 +1,45 @@
+# Merged by the stack role from the components' compose fragments (#14). Don't edit, run the playbook.
+networks:
+  docker-api:
+    internal: true
+    name: docker-api
+  docker-api-host:
+    name: docker-api-host
+  nginx:
+    name: nginx
+  outbound:
+    external: true
+    name: outbound
+  siz:
+    external: true
+    name: siz
+services:
+  docker-socket-proxy:
+    cap_drop:
+    - ALL
+    container_name: docker-socket-proxy
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+    environment:
+      ALLOW_LOGS: '1'
+      CONTAINERS: '1'
+      DISABLE_IPV6: '1'
+      INFO: '1'
+      POST: '0'
+    hostname: docker-socket-proxy
+    image: linuxserver/socket-proxy:3.4.7-r0-ls105@sha256:823dda971e9a3951257eb251586a804199819fe1587c35faa43adc7b52a2ff16
+    networks:
+    - docker-api
+    - docker-api-host
+    ports:
+    - 127.0.0.1:2375:2375
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+    - no-new-privileges:true
+    tmpfs:
+    - /run
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro

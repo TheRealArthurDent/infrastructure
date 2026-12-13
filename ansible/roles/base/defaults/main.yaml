@@ -2,6 +2,10 @@
 # Apply sysctl settings right away. Molecule turns this off: a container can't change the host's kernel settings.
 base_sysctl_reload: true
 
+# Write the DNS fallback below into NetworkManager's config. Off on a host without NetworkManager and without a
+# Pi-hole of its own, which resolves through the DHCP server (deepthought).
+base_dns_fallback_enabled: true
+
 # DNS servers of the host itself. Pi-hole on this host comes first; it doesn't exist yet on a freshly installed Pi,
 # and is down while its container restarts. Then the host resolves through the fallback, by default the Fritzbox.
 base_dns_servers:
@@ -27,6 +31,13 @@ base_kernel_cmdline_params:
   - cgroup_enable=cpuset
   - cgroup_enable=memory
   - cgroup_memory=1
+
+# Kernel parameters for hosts that boot with GRUB (deepthought), appended in the drop-in
+# /etc/default/grub.d/90-base.cfg. Like the Pi's command line, they take effect after a reboot, which the role leaves
+# to the user. Empty: no drop-in (a drop-in left from earlier is removed).
+base_grub_cmdline_params: []
+# Run update-grub when the drop-in changes. Molecule turns this off: the test container has no GRUB.
+base_grub_update: true
 
 # Swap (MB) the host must have, or the role fails (#50). How it's provided doesn't matter (rpi-swap, zram,
 # dphys-swapfile, a swap file); the role only checks. Without swap, memory pressure makes the kernel drop the code of
