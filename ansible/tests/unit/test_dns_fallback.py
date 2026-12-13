@@ -56,3 +56,17 @@ def test_dns_fallback_can_be_switched_off():
     assert fallback.get("when") == "base_dns_fallback_enabled | bool"
     defaults = yaml.safe_load((ANSIBLE_DIR / "roles" / "base" / "defaults" / "main.yaml").read_text())
     assert defaults["base_dns_fallback_enabled"] is True
+
+
+# Only nginx (reverse_proxy) reads /etc/ssl/certs/dhparam.pem; a host without it (deepthought) skips the parameters,
+# whose 4096-bit generation can take an hour.
+def test_dh_parameters_can_be_switched_off():
+    tasks = yaml.safe_load(BASE_TASKS.read_text())
+    check = next(task for task in tasks if (task.get("name") or "").startswith("Check Diffie-Hellman"))
+    # A skipped check registers no change, so the generation after it is skipped too
+    assert check.get("when") == "base_dhparam_enabled | bool"
+    defaults = yaml.safe_load((ANSIBLE_DIR / "roles" / "base" / "defaults" / "main.yaml").read_text())
+    assert defaults["base_dhparam_enabled"] is True
+    host_vars = yaml.safe_load((ANSIBLE_DIR / "inventory" / "host_vars" / "deepthought.yaml").read_text())
+    assert host_vars["base_dhparam_enabled"] is False
+    assert "reverse_proxy" not in host_vars["stack_components"]

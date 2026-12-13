@@ -3,6 +3,8 @@
 # amd64, not Raspberry Pi OS. Claude runs on it and rolls out to it itself. Its LLM stack lives in a repository of its
 # own; from this one it gets the host setup and Claude.
 
+# No nginx on the host, so no Diffie-Hellman parameters (4096 bits can take an hour to generate)
+base_dhparam_enabled: false
 dhparameter_bits: 4096
 
 # Its own KeePass database, with the entry names of the others; for now only Claude's GitHub token
