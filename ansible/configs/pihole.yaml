@@ -104,25 +104,25 @@ pihole_instances:
       - "https://blocklistproject.github.io/Lists/tracking.txt"
 
     groups:
-      - name: "Rennknecht"
-        comment: "The racing PC"
+      - name: "Sim racing"
+        comment: "Sim racing PCs"
       - name: "Adobe"
         comment: "PC running Adobe Creative Cloud"
 
     clients:
-      - client: "192.168.1.114"
-        comment: "Rennknecht"
-        groups: ["Default", "Rennknecht"]
+      - client: "192.168.1.150"
+        comment: "Senna"
+        groups: ["Default", "Sim racing"]
       - client: "192.168.1.142"
-        comment: "Adobe Creative Cloud PC"
+        comment: "Macbook Marijke"
         groups: ["Default", "Adobe"]
 
     domains:
       - domain: "cognito-identity.us-east-1.amazonaws.com"
         type: "allow"
         kind: "exact"
-        comment: "For TrackTitan"
-        groups: ["Rennknecht"]
+        comment: "TrackTitan"
+        groups: ["Sim racing"]
       - domain: "firebaseinstallations.googleapis.com"
         type: "allow"
         kind: "exact"
