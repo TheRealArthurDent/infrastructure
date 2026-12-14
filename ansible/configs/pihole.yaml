@@ -107,14 +107,14 @@ pihole_instances:
       - name: "Sim racing"
         comment: "Sim racing PCs"
       - name: "Adobe"
-        comment: "PC running Adobe Creative Cloud"
+        comment: "Devices running Adobe Creative Cloud"
 
     clients:
       - client: "192.168.1.150"
         comment: "Senna"
         groups: ["Default", "Sim racing"]
       - client: "192.168.1.142"
-        comment: "Macbook Marijke"
+        comment: "MacBook"
         groups: ["Default", "Adobe"]
 
     domains:
