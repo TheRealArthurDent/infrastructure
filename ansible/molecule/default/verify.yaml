@@ -2284,3 +2284,61 @@
           (wol_link_file.stat.exists and wol_link_file.stat.pw_name == 'root' and wol_link_file.stat.mode == '0644')
           if has_wol else not wol_link_file.stat.exists
         fail_msg: "Unexpected /etc/systemd/network/10-wake-on-lan.link: {{ wol_link_file.stat }}"
+
+- name: Verify the idle shutdown
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    # raspi-trixie stands in for deepthought here (molecule.yml)
+    has_idle_shutdown: "{{ idle_shutdown_enabled | default(false) | bool }}"
+  tasks:
+    - name: Stat the idle shutdown files
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      register: idle_shutdown_files
+      loop:
+        - {path: /usr/local/sbin/idle-shutdown, mode: '0755'}
+        - {path: /etc/idle-shutdown.json, mode: '0644'}
+        - {path: /etc/systemd/system/idle-shutdown.service, mode: '0644'}
+        - {path: /etc/systemd/system/idle-shutdown.timer, mode: '0644'}
+
+    - name: Check the idle shutdown files exist only where it is on, root-owned
+      ansible.builtin.assert:
+        that: >-
+          (item.stat.exists and item.stat.pw_name == 'root' and item.stat.mode == item.item.mode)
+          if has_idle_shutdown else not item.stat.exists
+        fail_msg: "{{ item.item.path }}: wrong presence, owner or mode"
+      loop: "{{ idle_shutdown_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read the idle shutdown config
+      ansible.builtin.slurp:
+        src: /etc/idle-shutdown.json
+      register: idle_shutdown_config
+      when: has_idle_shutdown
+
+    - name: Check the idle shutdown config holds Claude's hold file and the wired interface
+      ansible.builtin.assert:
+        that:
+          - config.idle_minutes == 30
+          - "'/home/claude/.idle-shutdown-hold' in config.hold_files"
+          - config.interface | length > 0
+        fail_msg: "Unexpected /etc/idle-shutdown.json: {{ config }}"
+      vars:
+        config: "{{ idle_shutdown_config.content | b64decode | from_json }}"
+      when: has_idle_shutdown
+
+    - name: Run the idle check once without powering off
+      ansible.builtin.command:
+        argv: [/usr/local/sbin/idle-shutdown, --state, /tmp/idle-shutdown.json, --dry-run]
+      register: idle_shutdown_run
+      changed_when: false
+      when: has_idle_shutdown
+
+    - name: Check the first idle check starts the idle clock
+      ansible.builtin.assert:
+        that: idle_shutdown_run.stdout is search('^(idle for 0 of 30 min|busy:)')
+        fail_msg: "{{ idle_shutdown_run.stdout }}"
+      when: has_idle_shutdown

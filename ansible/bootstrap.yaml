@@ -48,5 +48,8 @@
     # Only the test host: Claude Code with Remote Control
     - role: claude_agent
       when: claude_agent_enabled | default(false) | bool
+    # Only hosts woken over the network when needed (deepthought)
+    - role: idle_shutdown
+      when: idle_shutdown_enabled | default(false) | bool
     - role: stack
       tags: stack
