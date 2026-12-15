@@ -1,0 +1,18 @@
+---
+# Powers the host off after a while without work; Wake-on-LAN (base_wake_on_lan) brings it back. Only hosts with
+# idle_shutdown_enabled run the role (bootstrap.yaml); never a Pi that runs a stack others depend on.
+idle_shutdown_enabled: false
+# Minutes without work before it powers off
+idle_shutdown_minutes: 30
+# What counts as work, averaged over the minute between two checks: CPU cores busy (an idle host with open Claude
+# sessions stays far below), bytes per second on the interface (a model download is ~3 MB/s), GPU utilization (%).
+# A login session (ssh, also Ansible's) always counts as work.
+idle_shutdown_max_cpu_cores: 0.25
+idle_shutdown_max_network_bytes_per_second: 50000
+idle_shutdown_max_gpu_utilization: 5
+idle_shutdown_interface: "{{ ansible_facts['default_ipv4']['interface'] | default('eth0') }}"
+# While one of these files exists, the host stays on (`touch` to hold, `rm` to release)
+idle_shutdown_hold_files:
+  - /run/idle-shutdown-hold
+# Enable and start the timer (false in Molecule: no systemd in the container)
+idle_shutdown_manage_service: true

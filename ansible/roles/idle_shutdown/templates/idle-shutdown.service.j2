@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Power off after {{ idle_shutdown_minutes }} minutes without work
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/idle-shutdown --config /etc/idle-shutdown.json --state /run/idle-shutdown.json

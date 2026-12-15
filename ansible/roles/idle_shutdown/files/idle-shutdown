@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+"""Powers the host off after a while without work, installed by the idle_shutdown role of the infrastructure repo.
+
+Run once a minute by a systemd timer. Each run takes a sample and compares it with the previous one (kept in the
+state file, on tmpfs, so every boot starts the idle clock afresh). The host counts as busy while
+
+  - its CPUs work more than max_cpu_cores on average (idle and iowait don't count),
+  - its network interface moves more than max_network_bytes_per_second (a model download, a client),
+  - a GPU is busier than max_gpu_utilization percent (nvidia-smi, where installed),
+  - anyone is logged in (logind sessions: ssh, also Ansible's), or
+  - one of the hold files exists (`touch` one to keep the host on, remove it when done).
+
+Once it has been idle for idle_minutes, it powers off. Wake-on-LAN brings it back.
+
+  idle-shutdown [--config /etc/idle-shutdown.json] [--state /run/idle-shutdown.json] [--dry-run]
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def load_config(path):
+    with open(path) as file:
+        return json.load(file)
+
+
+def read_cpu_seconds(path="/proc/stat", ticks=None):
+    """CPU seconds spent working since boot, over all CPUs: everything but idle and iowait."""
+    ticks = ticks or os.sysconf("SC_CLK_TCK")
+    with open(path) as file:
+        fields = [int(value) for value in file.readline().split()[1:]]
+    # user nice system idle iowait irq softirq steal (guest and guest_nice are already in user and nice)
+    work = sum(fields[:8]) - fields[3] - fields[4]
+    return work / ticks
+
+
+def read_network_bytes(interface, root="/sys/class/net"):
+    """Bytes received and sent by the interface since it came up; 0 if it doesn't exist."""
+    statistics = Path(root) / interface / "statistics"
+    try:
+        return sum(int((statistics / name).read_text()) for name in ("rx_bytes", "tx_bytes"))
+    except FileNotFoundError:
+        return 0
+
+
+def parse_gpu_utilization(output):
+    """The utilization of the busiest GPU, from nvidia-smi's CSV (one line per GPU)."""
+    values = [int(line) for line in output.split() if line.strip().isdigit()]
+    return max(values, default=0)
+
+
+def read_gpu_utilization():
+    if not shutil.which("nvidia-smi"):
+        return 0
+    result = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                            capture_output=True, text=True, timeout=30)
+    # A GPU that doesn't answer keeps the host on: better awake than off in the middle of a job
+    return parse_gpu_utilization(result.stdout) if result.returncode == 0 else 100
+
+
+def read_sessions():
+    """The number of logind sessions; 0 where logind doesn't answer (the other checks still hold the host)."""
+    try:
+        result = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True,
+                                timeout=30)
+    except FileNotFoundError:
+        return 0
+    return len([line for line in result.stdout.splitlines() if line.strip()]) if result.returncode == 0 else 0
+
+
+def read_holds(paths):
+    return [path for path in paths if os.path.exists(path)]
+
+
+def take_sample(config):
+    return {
+        "time": time.monotonic(),
+        "cpu_seconds": read_cpu_seconds(),
+        "network_bytes": read_network_bytes(config["interface"]),
+        "gpu_utilization": read_gpu_utilization(),
+        "sessions": read_sessions(),
+        "holds": read_holds(config["hold_files"]),
+    }
+
+
+def busy_reasons(current, previous, config):
+    """Why the host is busy, empty when it is idle. The rates need a previous sample."""
+    reasons = []
+    if previous is not None and current["time"] > previous["time"]:
+        elapsed = current["time"] - previous["time"]
+        cores = (current["cpu_seconds"] - previous["cpu_seconds"]) / elapsed
+        if cores > config["max_cpu_cores"]:
+            reasons.append(f"cpu {cores:.2f} cores")
+        # Counters that went backwards (an interface that came back) count as no traffic
+        rate = (current["network_bytes"] - previous["network_bytes"]) / elapsed
+        if rate > config["max_network_bytes_per_second"]:
+            reasons.append(f"network {rate:.0f} B/s")
+    if current["gpu_utilization"] > config["max_gpu_utilization"]:
+        reasons.append(f"gpu {current['gpu_utilization']} %")
+    if current["sessions"]:
+        reasons.append(f"{current['sessions']} login session(s)")
+    reasons.extend(f"hold {path}" for path in current["holds"])
+    return reasons
+
+
+def decide(state, current, reasons, config):
+    """The new state, and whether to power off now. Without a state (first run after boot) the idle clock starts."""
+    if state is None or reasons:
+        last_busy = current["time"]
+    else:
+        last_busy = state["last_busy"]
+    shutdown = current["time"] - last_busy >= config["idle_minutes"] * 60
+    return {"last_busy": last_busy, "sample": current}, shutdown
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--config", default="/etc/idle-shutdown.json")
+    parser.add_argument("--state", default="/run/idle-shutdown.json")
+    parser.add_argument("--dry-run", action="store_true", help="report, but don't power off")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    try:
+        state = json.loads(Path(args.state).read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        state = None
+    current = take_sample(config)
+    reasons = busy_reasons(current, state["sample"] if state else None, config)
+    state, shutdown = decide(state, current, reasons, config)
+    Path(args.state).write_text(json.dumps(state))
+
+    idle_minutes = (current["time"] - state["last_busy"]) / 60
+    print(f"busy: {', '.join(reasons)}" if reasons else f"idle for {idle_minutes:.0f} of {config['idle_minutes']} min")
+    if shutdown:
+        print("Idle long enough: powering off")
+        if not args.dry_run:
+            subprocess.run(["systemctl", "poweroff"], check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

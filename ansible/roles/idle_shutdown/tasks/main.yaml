@@ -1,0 +1,47 @@
+---
+- name: Ensure the idle check is present
+  ansible.builtin.copy:
+    src: idle-shutdown
+    dest: /usr/local/sbin/idle-shutdown
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Ensure the idle check's config is present
+  ansible.builtin.copy:
+    content: "{{ idle_shutdown_config | to_nice_json }}\n"
+    dest: /etc/idle-shutdown.json
+    owner: root
+    group: root
+    mode: '0644'
+  vars:
+    idle_shutdown_config:
+      idle_minutes: "{{ idle_shutdown_minutes | int }}"
+      max_cpu_cores: "{{ idle_shutdown_max_cpu_cores | float }}"
+      max_network_bytes_per_second: "{{ idle_shutdown_max_network_bytes_per_second | int }}"
+      max_gpu_utilization: "{{ idle_shutdown_max_gpu_utilization | int }}"
+      interface: "{{ idle_shutdown_interface }}"
+      hold_files: "{{ idle_shutdown_hold_files }}"
+
+- name: Ensure the idle check's units are present
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - idle-shutdown.service
+    - idle-shutdown.timer
+  register: idle_shutdown_units
+
+# In check mode the unit files above aren't written: on a host without them, systemd can't find the timer yet.
+- name: Ensure the idle check runs every minute
+  ansible.builtin.systemd_service:
+    name: idle-shutdown.timer
+    state: started
+    enabled: true
+    daemon_reload: "{{ idle_shutdown_units is changed }}"
+  when:
+    - idle_shutdown_manage_service | bool
+    - not (ansible_check_mode and idle_shutdown_units is changed)

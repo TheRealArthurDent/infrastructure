@@ -30,6 +30,12 @@ secrets_power_meter: true
 
 # Shuts itself down when not needed and is woken over the network (Wake-on-LAN, on in the BIOS too)
 base_wake_on_lan: true
+idle_shutdown_enabled: true
+# Claude holds the host on for work that looks idle (waiting on a long download elsewhere, a planned test); its
+# sessions can only write their home
+idle_shutdown_hold_files:
+  - /run/idle-shutdown-hold
+  - /home/claude/.idle-shutdown-hold
 
 # Nothing on the host worth a local snapshot; models and containers can be fetched again
 base_rsnapshot_enabled: false
