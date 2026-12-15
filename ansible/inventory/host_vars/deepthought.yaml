@@ -45,3 +45,5 @@ docker_socket_proxy_allow_logs: true
 claude_agent_enabled: true
 secrets_claude_agent: true
 claude_agent_homeassistant: false
+# Several threads run sessions here at once; 768M (the Pi default) left them at the limit
+claude_agent_memory_max: 3G

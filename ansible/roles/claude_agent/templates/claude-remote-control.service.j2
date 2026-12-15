@@ -20,7 +20,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths={{ claude_agent_home }}
 PrivateTmp=yes
-MemoryMax=768M
+MemoryMax={{ claude_agent_memory_max }}
 
 [Install]
 WantedBy=multi-user.target

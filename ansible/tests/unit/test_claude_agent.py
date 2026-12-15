@@ -218,3 +218,14 @@ def test_claude_gets_a_fixed_uid_no_container_uses():
     # 1000 Paperless, 1001 Gotenberg, 1002 restic, 472 Grafana, 70 Postgres, 100/101 Telegraf/nginx
     assert defaults["claude_agent_uid"] not in {70, 100, 101, 472, 1000, 1001, 1002}
     assert defaults["claude_agent_uid"] >= 1000
+
+
+def test_the_session_memory_limit_is_a_variable_with_the_pi_default():
+    unit = (ROLE_DIR / "templates" / "claude-remote-control.service.j2").read_text()
+    assert "MemoryMax={{ claude_agent_memory_max }}" in unit.splitlines()
+    assert yaml.safe_load(DEFAULTS.read_text())["claude_agent_memory_max"] == "768M"
+
+
+def test_deepthought_gives_its_sessions_more_memory():
+    # 32 GB RAM; several threads run sessions there at once, and 768M left them at the limit
+    assert host_vars("deepthought").get("claude_agent_memory_max") == "3G"

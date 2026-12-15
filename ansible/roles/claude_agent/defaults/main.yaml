@@ -54,5 +54,8 @@ claude_agent_denied_mcp_servers: [ha-testbench, ha-raspi]
 # MCP servers start slower on a Pi than on the dev machine (ms)
 claude_agent_mcp_timeout: 60000
 
+# The memory limit of the Remote Control service and all its sessions (systemd MemoryMax); sized for a Pi
+claude_agent_memory_max: 768M
+
 # Enable and start the service (false in Molecule: no systemd in the container)
 claude_agent_manage_service: true
