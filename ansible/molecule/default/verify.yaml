@@ -1557,7 +1557,9 @@
       ansible.builtin.assert:
         that: >-
           (content | from_yaml == {'discord_webhook_url': 'https://discord.com/api/webhooks/'
-                                    ~ homeassistant_discord_webhook_id ~ '/' ~ homeassistant_discord_webhook_token})
+                                    ~ homeassistant_discord_webhook_id ~ '/' ~ homeassistant_discord_webhook_token,
+                                    'fritzbox_username': homeassistant_fritzbox_username,
+                                    'fritzbox_password': homeassistant_fritzbox_password})
           if item.item.endswith('.yaml') else content == expected[item.item]
         fail_msg: "{{ item.item }} differs from the KeePass value (the value isn't shown)"
         quiet: true
