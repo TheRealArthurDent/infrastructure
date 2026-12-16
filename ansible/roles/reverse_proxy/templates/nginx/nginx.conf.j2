@@ -4,6 +4,11 @@ events {
 }
 
 http {
+{% if 'ollama' in reverse_proxy_vhosts %}
+    # $ollama_api_authorized: 1 for a request with the bearer token of local-ai's Ollama (homelab-security#15)
+    include             /etc/nginx/ollama-api-token.conf;
+
+{% endif %}
     server {
         listen 127.0.0.1:8080;
 
@@ -156,6 +161,20 @@ http {
 
 {% endif %}
 
+{% if 'ollama' in reverse_proxy_vhosts %}
+    # local-ai's Ollama, for the hosts in reverse_proxy_ollama_clients (homelab-security#15)
+    server {
+        listen              443 ssl;
+        listen              [::]:443 ssl;
+        server_name         ollama.{{ inventory_hostname }} ollama.{{ inventory_hostname }}.*;
+
+        include             snippets/ssl-certificates.conf;
+        include             snippets/ssl-params.conf;
+
+        include             snippets/ollama.conf;
+    }
+
+{% endif %}
 {% if 'pihole' in reverse_proxy_vhosts and 'pihole' in stack_components %}
     server {
         listen              443 ssl;

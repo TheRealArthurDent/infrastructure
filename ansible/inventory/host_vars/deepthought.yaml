@@ -3,9 +3,10 @@
 # amd64, not Raspberry Pi OS. Claude runs on it and rolls out to it itself. Its LLM stack lives in a repository of its
 # own; from this one it gets the host setup and Claude.
 
-# No nginx on the host, so no Diffie-Hellman parameters (4096 bits can take an hour to generate)
-base_dhparam_enabled: false
-dhparameter_bits: 4096
+# nginx serves Ollama (homelab-security#15) and reads the Diffie-Hellman parameters; 2048 bits like testbench, since
+# 4096 can take an hour to generate
+base_dhparam_enabled: true
+dhparameter_bits: 2048
 
 # Its own KeePass database, with the entry names of the others; for now only Claude's GitHub token
 keepass_database: deepthought
@@ -40,9 +41,15 @@ idle_shutdown_hold_files:
 # Nothing on the host worth a local snapshot; models and containers can be fetched again
 base_rsnapshot_enabled: false
 
-# Of this repository's stack only the read-only Docker API, for Claude on the host (not in the docker group)
+# Of this repository's stack the read-only Docker API, for Claude on the host (not in the docker group), and nginx in
+# front of local-ai's Ollama (homelab-security#15): TLS with the host
+# certificate, the bearer token (secrets_ollama) and only the hosts in reverse_proxy_ollama_clients
 stack_components:
   - docker_socket_proxy
+  - reverse_proxy
+reverse_proxy_vhosts: [ollama]
+certificate_check_subdomains: [ollama]
+secrets_ollama: true
 docker_socket_proxy_host_port: 2375
 docker_socket_proxy_allow_logs: true
 

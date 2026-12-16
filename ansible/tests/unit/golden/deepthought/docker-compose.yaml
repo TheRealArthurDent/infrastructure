@@ -29,7 +29,7 @@ services:
       INFO: '1'
       POST: '0'
     hostname: docker-socket-proxy
-    image: linuxserver/socket-proxy:3.4.7-r0-ls105@sha256:823dda971e9a3951257eb251586a804199819fe1587c35faa43adc7b52a2ff16
+    image: linuxserver/socket-proxy:3.4.7-r0-ls106@sha256:18289eeb306e8e3b70901ffec23eafbb318d73b4514d0bd737dbfc7c5b4fe506
     networks:
     - docker-api
     - docker-api-host
@@ -43,3 +43,27 @@ services:
     - /run
     volumes:
     - /var/run/docker.sock:/var/run/docker.sock:ro
+  nginx:
+    container_name: nginx
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8080/health
+    hostname: raspberry
+    image: nginx:1.31-alpine
+    networks:
+      nginx: null
+      siz: null
+    ports:
+    - 80:80
+    - 443:443
+    - 8443:8443
+    restart: unless-stopped
+    volumes:
+    - /etc/ssl/certs/dhparam.pem:/etc/ssl/certs/dhparam.pem:ro
+    - /etc/docker/infrastructure/nginx:/etc/nginx:ro
+    - /etc/docker/infrastructure/nginx/deepthought.pem:/etc/nginx/deepthought.pem:ro
+    - /etc/docker/infrastructure/nginx/deepthought.key:/etc/nginx/deepthought.key:ro

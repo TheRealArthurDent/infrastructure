@@ -209,6 +209,8 @@ LOOKUP_CONDITIONS = {
         "secrets_claude_agent | bool and claude_agent_homeassistant | default(true) | bool",
     # deepthought: its read-only Mosquitto user, for the power readings of its Shelly plug
     "power_meter_mosquitto_password": "secrets_power_meter | bool",
+    # deepthought: the bearer token of local-ai's Ollama behind nginx (homelab-security#15)
+    "ollama_api_token": "secrets_ollama | bool",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"
@@ -310,6 +312,7 @@ def test_testbench_has_its_own_database_with_the_default_titles():
         "paperless_secret_key_title", "paperless_db_title", "paperless_admin_title",
         "monitoring_grafana_admin_title", "monitoring_writer_title",
         "claude_agent_github_title", "claude_agent_homeassistant_title",
+        "ollama_api_token_title",
     }
     assert testbench["keepass_database"] == "testbench"
     assert titles.isdisjoint(testbench)
