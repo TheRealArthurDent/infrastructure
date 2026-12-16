@@ -766,6 +766,19 @@ def test_the_lan_pihole_resolves_the_paperless_vhost(host):
     assert {"domain": f"paperless.{host}", "target": host} in main["cname_records"]
 
 
+def ssh_hosts():
+    """The inventory's ssh hosts (Pis and deepthought) with their addresses; Shelly devices are in groups."""
+    inventory = yaml.safe_load((ANSIBLE_DIR / "inventory" / "hosts.yaml").read_text())
+    return {name: values["ansible_host"] for name, values in inventory["all"]["hosts"].items()}
+
+
+def test_the_lan_pihole_resolves_every_inventory_host():
+    main = next(i for i in configured_instances() if i["name"] == "pihole")
+    records = {(r["domain"], r["address"]) for r in main["a_records"]}
+
+    assert set(ssh_hosts().items()) - records == set()
+
+
 def test_the_lan_pihole_resolves_the_outbound_vhost_of_dungeon():
     main = next(i for i in configured_instances() if i["name"] == "pihole")
 
