@@ -25,6 +25,8 @@ pihole_instances:
         address: "192.168.1.5"
       - domain: "testbench"
         address: "192.168.1.7"
+      - domain: "deepthought"
+        address: "192.168.1.8"
       - domain: "erika"
         address: "192.168.1.71"
       - domain: "himbeere"
