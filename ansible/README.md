@@ -149,6 +149,7 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench`, `deepthought` | `smart-home/mosquitto deepthought` | password of deepthought's read-only Mosquitto user `deepthought` (the test plug's power readings); the same value in all three, on deepthought only with `secrets_power_meter` |
 | `raspberry`, `testbench` | `smart-home/deconz - Phoscon-GW/Deconz VNC` | password of deCONZ' VNC |
 | `raspberry`, `testbench` | `Discord/Home Assistant Webhook` | fields `id` and `token`: the webhook of Home Assistant's notifications (`discord_webhook_url` in its `secrets.yaml`) |
+| `raspberry`, `testbench` | `smart-home/FRITZ!Box Home Assistant` | user name and password of a FRITZ!Box user with the right "FRITZ!Box Einstellungen": Home Assistant wakes deepthought through it (`fritzbox_username`/`fritzbox_password` in its `secrets.yaml`) |
 | `raspberry` | `Shelly/admin` | password of the Shelly devices' user `admin` (`onboard-shelly.yaml`, `setup-shelly.yaml`) |
 | `raspberry` | `Shelly/WLAN` | user name: the SSID of the home WLAN, password: its password (`onboard-shelly.yaml`) |
 | `raspberry` | `Shelly/WLAN-Keller` | user name: SSID, password: a second WLAN for the devices whose `wifi_fallback` names it (`setup-shelly.yaml`) |

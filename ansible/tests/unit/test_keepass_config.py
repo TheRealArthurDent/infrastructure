@@ -177,6 +177,7 @@ def test_unconfigured_database_has_empty_paths(monkeypatch):
 SMART_HOME_KEYS = {
     "mosquitto_password", "deconz_vnc_password", "mosquitto_homeassistant_password", "homeassistant_discord_webhook_id",
     "homeassistant_discord_webhook_token", "mosquitto_shelly_password", "mosquitto_deepthought_password",
+    "homeassistant_fritzbox_username", "homeassistant_fritzbox_password",
 }
 # The facts of the "Read secrets from KeePass" task -> the condition that switches their lookup on
 SFTP = "'resticprofile' in stack_components and resticprofile_repository_is_sftp"
@@ -246,6 +247,11 @@ def test_secrets_only_looks_up_what_the_host_needs():
                         ("mosquitto_deepthought_password", "mosquitto deepthought"),
                         ("power_meter_mosquitto_password", "mosquitto deepthought")):
         assert f"group='smart-home', title='{title}'" in " ".join(str(facts[name]).split()), name
+    # Home Assistant's FRITZ!Box user, which wakes deepthought (TR-064)
+    assert "group='smart-home', title='FRITZ!Box Home Assistant', field='username'" in " ".join(
+        str(facts["homeassistant_fritzbox_username"]).split())
+    password = " ".join(str(facts["homeassistant_fritzbox_password"]).split())
+    assert "group='smart-home', title='FRITZ!Box Home Assistant')" in password
     assert "group='Monitoring', title=monitoring_grafana_admin_title" in str(
         facts["monitoring_grafana_admin_password"])
     assert "group='GitHub', title=claude_agent_github_title" in " ".join(str(facts["claude_agent_github_token"]).split())
