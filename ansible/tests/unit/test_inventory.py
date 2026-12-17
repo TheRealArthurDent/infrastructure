@@ -53,14 +53,14 @@ EXPECTED = {
         "ansible_user": "marvin",
         "ansible_ssh_private_key_file": "~/.ssh/id_ed25519",
         "ansible_become": True,
-        "base_dhparam_enabled": False,
+        "base_dhparam_enabled": True,
         "dhparameter_bits": 4096,
         "keepass_database": "deepthought",
         "secrets_smart_home_env": False,
         "base_dns_fallback_enabled": False,
         "docker_daemon_dns": ["192.168.1.2"],
         "base_rsnapshot_enabled": False,
-        "stack_components": ["docker_socket_proxy"],
+        "stack_components": ["docker_socket_proxy", "reverse_proxy"],
         # Its SSD's firmware corrupts memory through the Host Memory Buffer: the kernel gives it none
         "base_grub_cmdline_params": ["nvme.max_host_mem_size_mb=0"],
         # The RTX 3060 for the local LLMs: NVIDIA's driver and Container Toolkit

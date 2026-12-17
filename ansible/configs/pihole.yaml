@@ -55,6 +55,8 @@ pihole_instances:
         target: "dungeon"
       - domain: "grafana.dungeon"
         target: "dungeon"
+      - domain: "ollama.deepthought"
+        target: "deepthought"
       # The Nextcloud on erika, not managed here, until its last files have moved to OpenCloud
       - domain: "nextcloud.erika"
         target: "erika"

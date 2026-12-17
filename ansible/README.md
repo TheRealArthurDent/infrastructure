@@ -168,11 +168,12 @@ Group/title, with the fields the roles read:
 | `raspberry`, `testbench`, `dungeon` | `Monitoring/Metrics writer <host>` | password of the host's monitoring agent for the write path (`Metrics writer raspi` in raspberry, and so on; only hosts running `monitoring_agent`) |
 | `dungeon` | `Monitoring/Metrics writer <host>` for every host in `monitoring_writers` | the same passwords, copied from the other hosts' databases: the central host writes their hashes into nginx' password file |
 | `testbench`, `deepthought` | `GitHub/Claude agent` | password: the GitHub token of Claude on the host (`GH_TOKEN`; only hosts with `secrets_claude_agent`) |
+| `deepthought` | `Ollama/API token` | password: the bearer token of local-ai's Ollama behind nginx (`https://ollama.deepthought`), at least 32 letters, digits, `-` or `_`; Home Assistant and Paperless send it (only hosts with `secrets_ollama`) |
 | `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`; not on hosts with `claude_agent_homeassistant: false`) |
 
 Every host reads the same entry names from its own database, and only the entries of the parts it runs
 (`stack_components`, `secrets_smart_home_env`, `secrets_opencloud`, `secrets_paperless`,
-`secrets_claude_agent`, `secrets_power_meter`). dungeon's database
+`secrets_claude_agent`, `secrets_power_meter`, `secrets_ollama`). dungeon's database
 holds nothing of the smart-home stack and no restic key pair (its repository is local). The titles of the Discord,
 restic, OpenCloud and Paperless entries are host variables (`discord_docker_webhook_title`,
 `discord_monitoring_webhook_title`, `resticprofile_ssh_key_title`, `resticprofile_passphrase_title`,

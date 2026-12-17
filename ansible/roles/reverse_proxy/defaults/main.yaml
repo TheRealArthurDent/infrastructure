@@ -4,7 +4,7 @@ reverse_proxy_container: nginx
 
 # The vhosts of the host (one server block each, "deconz" covers both of its blocks). The host's own vhosts and the
 # health endpoint always render; pihole and outbound also need their component in stack_components. opencloud
-# and paperless (private-cloud) aren't in the default: only hosts running them list them.
+# and paperless (private-cloud) and ollama (local-ai) aren't in the default: only hosts running them list them.
 reverse_proxy_vhosts:
   - homeassistant
   - deconz
@@ -12,6 +12,12 @@ reverse_proxy_vhosts:
   - portainer
   - pihole
   - outbound
+
+# The hosts that may use local-ai's Ollama through the vhost ollama (homelab-security#15), by inventory name: Home
+# Assistant on raspi, Paperless on dungeon. Only hosts listing ollama in reverse_proxy_vhosts serve it.
+reverse_proxy_ollama_clients:
+  - raspi
+  - dungeon
 
 # The vhosts containers in siz reach nginx by (network aliases): private-cloud's OpenCloud, and the write path of the
 # monitoring (metrics, #39) on the host running its central part.

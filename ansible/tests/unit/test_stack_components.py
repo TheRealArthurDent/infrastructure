@@ -149,6 +149,7 @@ SECRETS_DIR = ("['pihole', 'outbound', 'resticprofile', 'monitoring', 'monitorin
                " | intersect(stack_components) | length > 0")
 HOST_VALUES = ["'resticprofile' in stack_components",
                "resticprofile_repository_is_sftp | bool or resticprofile_offsite_enabled | bool"]
+NGINX_DIR = "'monitoring' in stack_components or secrets_ollama | bool"
 SECRET_FILES = {
     "/etc/docker/infrastructure/secrets": SECRETS_DIR,
     "/etc/docker/infrastructure/secrets/pihole_api_password": "pihole",
@@ -158,7 +159,8 @@ SECRET_FILES = {
     "/etc/docker/infrastructure/secrets/host_values.json": HOST_VALUES,
     "/etc/docker/infrastructure/secrets/grafana_admin_password": "monitoring",
     "/etc/docker/infrastructure/secrets/metrics_writer_password": "monitoring_agent",
-    "/etc/docker/infrastructure/nginx": "monitoring",
+    # Also where nginx serves Ollama (the token map, homelab-security#15)
+    "/etc/docker/infrastructure/nginx": NGINX_DIR,
     "/etc/docker/infrastructure/nginx/metrics.htpasswd": "monitoring",
     "/etc/docker/infrastructure/secrets/restic_passphrase": "resticprofile",
     "/etc/docker/infrastructure/resticprofile": "resticprofile",
@@ -181,7 +183,7 @@ def test_secrets_are_written_only_for_enabled_components():
                     found[target] = task
     assert sorted(found) == sorted(SECRET_FILES)
     for target, component in SECRET_FILES.items():
-        condition = (component if component in (SFTP, SECRETS_DIR, OFFSITE, SSH_DIR, HOST_VALUES)
+        condition = (component if component in (SFTP, SECRETS_DIR, OFFSITE, SSH_DIR, HOST_VALUES, NGINX_DIR)
                      else f"'{component}' in stack_components")
         assert found[target].get("when") == condition, target
 

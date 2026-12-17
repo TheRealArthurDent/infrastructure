@@ -65,6 +65,11 @@ provisioner:
         nvidia_gpu_enabled: true
         # Like host_vars/deepthought.yaml: the password of its read-only Mosquitto user, readable by Claude
         secrets_power_meter: true
+        # Like host_vars/deepthought.yaml: nginx serves local-ai's Ollama with a bearer token (homelab-security#15),
+        # here next to raspi's vhosts; no client, since the molecule inventory has no raspi or dungeon address
+        secrets_ollama: true
+        reverse_proxy_vhosts: [homeassistant, deconz, deconz-ui, portainer, pihole, outbound, ollama]
+        reverse_proxy_ollama_clients: []
         # Like host_vars/deepthought.yaml: Wake-on-LAN on the wired interface
         base_wake_on_lan: true
         # Like host_vars/deepthought.yaml: powers off when idle, Claude can hold it on

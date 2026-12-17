@@ -46,6 +46,7 @@ VARS = {
     "secrets_paperless": False,
     "secrets_claude_agent": False,
     "secrets_power_meter": False,
+    "secrets_ollama": False,
 }
 
 

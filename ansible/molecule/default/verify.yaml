@@ -2248,6 +2248,60 @@
       when: has_power_meter
       no_log: true
 
+# nginx in front of local-ai's Ollama (deepthought, homelab-security#15); raspi-trixie stands in for it
+- name: Verify the Ollama vhost and its token
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars/secrets.yaml
+  vars:
+    has_ollama: "{{ secrets_ollama | default(false) | bool }}"
+    token_file: /etc/docker/infrastructure/nginx/ollama-api-token.conf
+  tasks:
+    - name: Stat the Ollama token file
+      ansible.builtin.stat:
+        path: "{{ token_file }}"
+      register: ollama_token_file
+
+    - name: Check only root can read it, and only where nginx serves Ollama
+      ansible.builtin.assert:
+        that: >-
+          (ollama_token_file.stat.exists and ollama_token_file.stat.uid == 0 and ollama_token_file.stat.gid == 0
+           and ollama_token_file.stat.mode == '0600')
+          if has_ollama else not ollama_token_file.stat.exists
+        fail_msg: "Unexpected {{ token_file }}: {{ ollama_token_file.stat }}"
+
+    - name: Read the Ollama token file and the nginx config
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - "{{ token_file }}"
+        - /etc/docker/infrastructure/nginx/nginx.conf
+        - /etc/docker/infrastructure/nginx/snippets/ollama.conf
+      register: ollama_rendered
+      when: has_ollama
+      no_log: true
+
+    - name: Check nginx authorizes exactly the KeePass token and serves the vhost with it
+      vars:
+        rendered: "{{ ollama_rendered.results | items2dict(key_name='item', value_name='content') }}"
+        token_conf: "{{ rendered[token_file] | b64decode }}"
+        nginx_conf: "{{ rendered['/etc/docker/infrastructure/nginx/nginx.conf'] | b64decode }}"
+        snippet: "{{ rendered['/etc/docker/infrastructure/nginx/snippets/ollama.conf'] | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'map $http_authorization $ollama_api_authorized {' in token_conf"
+          - "'\"Bearer ' ~ ollama_api_token ~ '\" 1;' in token_conf"
+          - "'include             /etc/nginx/ollama-api-token.conf;' in nginx_conf"
+          - "'server_name         ollama.' ~ inventory_hostname ~ ' ollama.' ~ inventory_hostname ~ '.*;' in nginx_conf"
+          - "'if ($ollama_api_authorized = 0)' in snippet"
+          - "snippet is search('(?m)^deny all;')"
+        fail_msg: The Ollama vhost or its token file is not as expected (the token isn't shown)
+        quiet: true
+      when: has_ollama
+      no_log: true
+
 # Wake-on-LAN on the wired interface, where a host is woken over the network (deepthought); raspi-trixie stands in
 - name: Verify Wake-on-LAN
   hosts: all
