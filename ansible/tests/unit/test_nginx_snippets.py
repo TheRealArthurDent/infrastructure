@@ -4,7 +4,9 @@ The reverse_proxy role used to render every snippet on every host, so raspi, dun
 the snippets of vhosts they don't serve. Now each host gets the snippets its nginx.conf includes, and the role removes
 the others it left there before.
 """
+import json
 import re
+import subprocess
 
 import pytest
 import yaml
@@ -55,3 +57,29 @@ def test_every_snippet_template_is_used_somewhere():
                  for p in (ROLES_DIR / "reverse_proxy" / "templates" / "nginx" / "snippets").glob("*.j2")}
     nginx_conf = (ROLES_DIR / "reverse_proxy" / "templates" / "nginx" / "nginx.conf.j2").read_text()
     assert templates == included_snippets(nginx_conf)
+
+
+def test_the_removal_keeps_the_hosts_snippets_and_drops_the_rest(tmp_path):
+    """Runs the removal task's loop expression against a directory with a wanted and a stale snippet."""
+    snippets = tmp_path / "nginx" / "snippets"
+    snippets.mkdir(parents=True)
+    for name in ("ssl-params", "pihole", "stale-vhost"):
+        (snippets / f"{name}.conf").write_text("x\n")
+    expression = task("Ensure nginx snippets the host doesn't serve are absent")["loop"]
+    playbook = tmp_path / "removal.yaml"
+    playbook.write_text(yaml.safe_dump([{
+        "hosts": "localhost",
+        "gather_facts": False,
+        "vars": {"stack_dir": str(tmp_path), "reverse_proxy_snippets": ["ssl-params", "pihole"]},
+        "tasks": [
+            {"ansible.builtin.find": {"paths": str(snippets), "patterns": "*.conf"},
+             "register": "reverse_proxy_snippet_files"},
+            {"ansible.builtin.debug": {"msg": expression.strip() + "\n"}, "register": "removed"},
+            {"ansible.builtin.copy": {"content": "{{ removed.msg | map(attribute='path') | map('basename') | to_json }}",
+                                      "dest": str(tmp_path / "removed.json")}},
+        ],
+    }]))
+    result = subprocess.run(["ansible-playbook", "-c", "local", "-i", "localhost,", str(playbook)],
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads((tmp_path / "removed.json").read_text()) == ["stale-vhost.conf"]

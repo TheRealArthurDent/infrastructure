@@ -47,8 +47,9 @@
     state: absent
   loop: >-
     {{ reverse_proxy_snippet_files.files
-       | rejectattr('path', 'in', reverse_proxy_snippets | map('regex_replace', '^(.*)$',
-                                                               stack_dir ~ '/nginx/snippets/\\1.conf'))
+       | rejectattr('path', 'in', reverse_proxy_snippets
+                                  | map('regex_replace', '^', stack_dir ~ '/nginx/snippets/')
+                                  | map('regex_replace', '$', '.conf') | list)
        | list }}
   loop_control:
     label: "{{ item.path | basename }}"
