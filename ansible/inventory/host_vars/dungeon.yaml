@@ -15,6 +15,8 @@ secrets_smart_home_env: false
 # private-cloud's OpenCloud and Paperless: their secret files, vhosts and SANs
 secrets_opencloud: true
 secrets_paperless: true
+# Paperless' AI suggestions through local-ai's Ollama on deepthought: the bearer token as a Compose secret
+secrets_paperless_ai: true
 # Restic sftp target for raspi and testbench (sftp:restic@dungeon:/media/backup/restic/<host>)
 backup_target_enabled: true
 backup_target_mount: /media/backup

@@ -255,10 +255,14 @@ pihole_instances:
         kind: "exact"
         comment: "Paperless mail import (placeholder)"
 
-  # dungeon's egress filter: healthmonitor needs discord.com (#15), private-cloud's Paperless its IMAP server.
+  # dungeon's egress filter: healthmonitor needs discord.com (#15), private-cloud's Paperless its IMAP server and
+  # local-ai's Ollama.
   - name: "outbound"
     hosts: ["dungeon"]
-    a_records: []
+    # Paperless reaches local-ai's Ollama through this record (its AI suggestions)
+    a_records:
+      - domain: "ollama.deepthought"
+        address: "192.168.1.8"
     cname_records: []
     block_lists: []
     groups: []
@@ -278,6 +282,10 @@ pihole_instances:
       - domain: "discord.com"
         type: "allow"
         kind: "exact"
+      - domain: "ollama.deepthought"
+        type: "allow"
+        kind: "exact"
+        comment: "Paperless' AI suggestions (local-ai's Ollama)"
       # private-cloud's Paperless fetches mail over IMAP (TLS, port 993). Placeholder until the mail account is
       # chosen: replace it with the account's IMAP server. .invalid never resolves (RFC 6761).
       - domain: "imap.mail.invalid"

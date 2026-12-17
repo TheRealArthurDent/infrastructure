@@ -209,8 +209,9 @@ LOOKUP_CONDITIONS = {
         "secrets_claude_agent | bool and claude_agent_homeassistant | default(true) | bool",
     # deepthought: its read-only Mosquitto user, for the power readings of its Shelly plug
     "power_meter_mosquitto_password": "secrets_power_meter | bool",
-    # deepthought: the bearer token of local-ai's Ollama behind nginx (homelab-security#15)
-    "ollama_api_token": "secrets_ollama | bool",
+    # deepthought: the bearer token of local-ai's Ollama behind nginx (homelab-security#15); dungeon: the same token,
+    # which Paperless sends for its AI suggestions
+    "ollama_api_token": "secrets_ollama | bool or secrets_paperless_ai | bool",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"

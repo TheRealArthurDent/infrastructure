@@ -1623,11 +1623,13 @@
   vars_files:
     - vars/secrets.yaml
   vars:
-    paperless_secret_files:
-      - {name: secret_key, uid: 1000, value: paperless_secret_key}
-      - {name: admin_password, uid: 1000, value: paperless_admin_password}
-      - {name: db_password, uid: 1000, value: paperless_db_password}
-      - {name: postgres_password, uid: 70, value: paperless_db_password}
+    paperless_secret_files: >-
+      {{ [{'name': 'secret_key', 'uid': 1000, 'value': 'paperless_secret_key'},
+          {'name': 'admin_password', 'uid': 1000, 'value': 'paperless_admin_password'},
+          {'name': 'db_password', 'uid': 1000, 'value': 'paperless_db_password'},
+          {'name': 'postgres_password', 'uid': 70, 'value': 'paperless_db_password'}]
+         + ([{'name': 'ollama_api_token', 'uid': 1000, 'value': 'ollama_api_token'}]
+            if secrets_paperless_ai | default(false) | bool else []) }}
   tasks:
     - name: Stat the Paperless secrets directory
       ansible.builtin.stat:
@@ -1691,6 +1693,16 @@
           loop_control:
             label: "{{ item.item.name }}"
           no_log: true
+
+        - name: Stat the Ollama token of Paperless
+          ansible.builtin.stat:
+            path: /etc/docker/paperless/secrets/ollama_api_token
+          register: paperless_ollama_token
+
+        - name: Check only a host with secrets_paperless_ai gets the Ollama token
+          ansible.builtin.assert:
+            that: paperless_ollama_token.stat.exists == (secrets_paperless_ai | default(false) | bool)
+            fail_msg: "ollama_api_token exists: {{ paperless_ollama_token.stat.exists }}"
 
 # The files secrets.yaml writes for the playbooks that run without KeePass: setup-pihole.yaml and setup-grafana.yaml
 # read the API passwords and the webhook, bootstrap.yaml's secrets_check role the host values.
