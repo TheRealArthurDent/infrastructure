@@ -4,3 +4,5 @@
 dhparameter_bits: 4096
 # In the Argon ONE V2 case: the argon_fan role controls its fan (raspberry#325)
 argon_fan_enabled: true
+# Wired; its WLAN had joined the repeater and given it a second address. Off until the smart-home WLAN (#11).
+base_wifi_enabled: false

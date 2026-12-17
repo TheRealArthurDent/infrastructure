@@ -59,6 +59,9 @@ provisioner:
         dhparameter_bits: 1024
         # Like host_vars/raspi.yaml: only hosts in the Argon case run the fan role.
         argon_fan_enabled: true
+        # Like host_vars/raspi.yaml and dungeon.yaml: WLAN off through the boot config. dungeon-trixie keeps the
+        # default (on, like testbench), so the block prepare.yaml planted is removed there.
+        base_wifi_enabled: false
         # Like host_vars/deepthought.yaml: kernel parameters through GRUB (the container has no GRUB to update)
         base_grub_cmdline_params: [nvme.max_host_mem_size_mb=0]
         # Like host_vars/deepthought.yaml: NVIDIA's repository (the driver isn't installed in a container)

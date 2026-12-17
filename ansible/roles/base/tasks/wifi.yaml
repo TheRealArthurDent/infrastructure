@@ -1,0 +1,21 @@
+---
+# A wired Pi that also joins a WLAN gets a second address, and the Fritzbox resolves its name to both (raspi joined
+# the repeater's WLAN). The overlay switches the radio off below NetworkManager, so no stored connection brings it
+# back. It takes effect after a reboot, which the role leaves to the user: a reboot of raspi stops the smart home.
+- name: Stat the boot config
+  ansible.builtin.stat:
+    path: "{{ base_boot_config }}"
+  register: base_boot_config_stat
+
+# Appended at the end under its own [all], so a conditional section above it ([cm4], [pi5], ...) can't swallow it.
+- name: Ensure the boot config switches the WLAN radio as configured
+  ansible.builtin.blockinfile:
+    path: "{{ base_boot_config }}"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK base: WLAN"
+    block: |
+      [all]
+      dtoverlay=disable-wifi
+    insertafter: EOF
+    state: "{{ 'absent' if base_wifi_enabled | bool else 'present' }}"
+  when: base_boot_config_stat.stat.exists
+  notify: Report that the WLAN setting takes effect after a reboot

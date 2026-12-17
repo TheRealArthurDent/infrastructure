@@ -425,23 +425,35 @@
         src: /boot/firmware/config.txt
       register: boot_config
 
-    - name: Check I2C is enabled once and the rest of the boot config is kept (raspberry#325)
+    # raspi-trixie switches WLAN off: the block prepare.yaml planted stays, once, in its own [all] at the end.
+    - name: Check I2C is enabled once, WLAN is off once and the rest of the boot config is kept (raspberry#325)
       ansible.builtin.assert:
         that:
           - boot_lines | select('match', '^#?\\s*dtparam=i2c_arm=') | list == ['dtparam=i2c_arm=on']
           - "'#dtparam=spi=on' in boot_lines"
           - "'dtparam=audio=on' in boot_lines"
+          - boot_lines | select('eq', 'dtoverlay=disable-wifi') | list | length == 1
+          - boot_lines[-5:] == wifi_off_tail
         fail_msg: "Unexpected boot config: {{ boot_lines }}"
       vars:
         boot_lines: "{{ (boot_config.content | b64decode).splitlines() }}"
+        wifi_off_tail:
+          - dtoverlay=dwc2,dr_mode=host
+          - "# BEGIN ANSIBLE MANAGED BLOCK base: WLAN"
+          - "[all]"
+          - dtoverlay=disable-wifi
+          - "# END ANSIBLE MANAGED BLOCK base: WLAN"
       when: not is_dungeon
 
     # Without the Argon case nothing enables I2C: prepare.yaml's boot config stays as planted
-    - name: Check dungeon's boot config is untouched, I2C stays off
+    # dungeon-trixie keeps the default WLAN setting (on, like testbench): the planted block is gone, the rest stays
+    - name: Check I2C stays off on dungeon and WLAN stays on
       ansible.builtin.assert:
         that:
           - "'#dtparam=i2c_arm=on' in boot_lines"
           - boot_lines | select('match', '^dtparam=i2c_arm=') | list | length == 0
+          - "boot_lines | select('search', 'disable-wifi|base: WLAN') | list | length == 0"
+          - boot_lines[-1] == 'dtoverlay=dwc2,dr_mode=host'
         fail_msg: "dungeon's boot config changed: {{ boot_lines }}"
       vars:
         boot_lines: "{{ (boot_config.content | b64decode).splitlines() }}"

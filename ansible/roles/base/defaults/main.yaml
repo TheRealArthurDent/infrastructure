@@ -43,6 +43,13 @@ base_grub_cmdline_params: []
 # Run update-grub when the drop-in changes. Molecule turns this off: the test container has no GRUB.
 base_grub_update: true
 
+# The Pi's WLAN radio. Off: a block in the boot config (base_boot_config) loads the disable-wifi overlay, so the radio
+# stays off whatever NetworkManager has stored; it takes effect after a reboot, which the role leaves to the user. On:
+# the role removes that block again. A host without the boot config (no Raspberry Pi) is left alone. raspi and dungeon
+# are wired and keep it off until the separate smart-home WLAN (#11); testbench is on WLAN.
+base_wifi_enabled: true
+base_boot_config: /boot/firmware/config.txt
+
 # Wake-on-LAN (magic packet) on the interface of the default route, for a host that shuts itself down and is woken
 # over the network (deepthought). udev applies the .link file when the interface appears, so it takes effect at the
 # next boot. Off: no link file (one left from earlier is removed).
