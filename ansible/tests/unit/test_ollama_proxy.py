@@ -154,6 +154,8 @@ def test_the_token_is_checked_before_it_lands_in_the_nginx_config():
     ('abc"; } deny all; #' + "x" * 32, False),
     ("with space " + "x" * 32, False),
     ("x" * 32 + "\n", False),
+    ("x" * 128, True),
+    ("x" * 129, False),
 ])
 def test_only_plain_long_tokens_pass_the_check(token, ok):
     task = secrets_task("Ensure the Ollama API token can be written into the nginx config")
@@ -209,3 +211,13 @@ def test_hosts_without_the_vhost_render_no_snippet(tmp_path):
     """A host without raspi and dungeon in its inventory (Molecule's dungeon-trixie) must not need their addresses."""
     tree = rendered_tree(tmp_path, "dungeon", extra_vars={"reverse_proxy_ollama_clients": ["no-such-host"]})
     assert "nginx/snippets/ollama.conf" not in tree
+
+
+def test_the_map_bucket_holds_the_longest_token():
+    # nginx refused to start on deepthought with the default bucket of 64 bytes: "could not build map_hash".
+    conf = (ROLES_DIR / "reverse_proxy" / "templates" / "nginx" / "nginx.conf.j2").read_text()
+    size = int(re.search(r"^\s*map_hash_bucket_size\s+(\d+);", conf, re.MULTILINE).group(1))
+    assert conf.index("map_hash_bucket_size") < conf.index("include             /etc/nginx/ollama-api-token.conf;")
+    # A bucket holds the element (value pointer, 2-byte length, key, aligned to 8) and a closing pointer
+    longest = len("Bearer " + "x" * 128)
+    assert size >= -(-(8 + 2 + longest) // 8) * 8 + 8
