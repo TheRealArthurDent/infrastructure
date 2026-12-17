@@ -1628,7 +1628,8 @@
           {'name': 'admin_password', 'uid': 1000, 'value': 'paperless_admin_password'},
           {'name': 'db_password', 'uid': 1000, 'value': 'paperless_db_password'},
           {'name': 'postgres_password', 'uid': 70, 'value': 'paperless_db_password'}]
-         + ([{'name': 'ollama_api_token', 'uid': 1000, 'value': 'ollama_api_token'}]
+         + ([{'name': 'ollama_api_token', 'uid': 1000, 'value': 'ollama_api_token'},
+             {'name': 'paperless_gpt_api_token', 'uid': 1000, 'value': 'paperless_gpt_api_token'}]
             if secrets_paperless_ai | default(false) | bool else []) }}
   tasks:
     - name: Stat the Paperless secrets directory

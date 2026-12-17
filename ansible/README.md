@@ -169,6 +169,7 @@ Group/title, with the fields the roles read:
 | `dungeon` | `Monitoring/Metrics writer <host>` for every host in `monitoring_writers` | the same passwords, copied from the other hosts' databases: the central host writes their hashes into nginx' password file |
 | `testbench`, `deepthought` | `GitHub/Claude agent` | password: the GitHub token of Claude on the host (`GH_TOKEN`; only hosts with `secrets_claude_agent`) |
 | `deepthought` | `Ollama/API token` | password: the bearer token of local-ai's Ollama behind nginx (`https://ollama.deepthought`), at least 32 letters, digits, `-` or `_`; Home Assistant and Paperless send it (only hosts with `secrets_ollama`) |
+| `dungeon` | `Paperless/paperless-gpt` | password: the API token of a Paperless user of its own for paperless-gpt (OCR with local-ai's vision model; only hosts with `secrets_paperless_ai`) |
 | `dungeon` | `Ollama/API token` | the same token, copied from deepthought's database: Paperless sends it for its AI suggestions (only hosts with `secrets_paperless_ai`) |
 | `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`; not on hosts with `claude_agent_homeassistant: false`) |
 

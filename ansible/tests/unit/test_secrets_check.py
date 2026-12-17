@@ -197,16 +197,23 @@ def test_paperless_using_ollama_needs_the_token_owned_by_its_container_user(tmp_
     root = tmp_path / "root"
     write_files(root)
     token = "/etc/docker/paperless/secrets/ollama_api_token"
+    gpt_token = "/etc/docker/paperless/secrets/paperless_gpt_api_token"
 
     result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
     assert result.returncode != 0
     assert token in output(result)
 
-    write_files(root, [(token, 0, 0, 0o400)])
+    write_files(root, [(token, 0, 0, 0o400), (gpt_token, 1000, 0, 0o400)])
     result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
     assert result.returncode != 0
 
     write_files(root, [(token, 1000, 0, 0o400)])
+    os.remove(root / gpt_token.lstrip("/"))
+    result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
+    assert result.returncode != 0
+    assert gpt_token in output(result)
+
+    write_files(root, [(gpt_token, 1000, 0, 0o400)])
     result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
     assert result.returncode == 0, output(result)
 

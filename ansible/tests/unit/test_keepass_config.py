@@ -212,6 +212,8 @@ LOOKUP_CONDITIONS = {
     # deepthought: the bearer token of local-ai's Ollama behind nginx (homelab-security#15); dungeon: the same token,
     # which Paperless sends for its AI suggestions
     "ollama_api_token": "secrets_ollama | bool or secrets_paperless_ai | bool",
+    # dungeon: the API token of paperless-gpt's Paperless user
+    "paperless_gpt_api_token": "secrets_paperless_ai | bool",
 }
 # Looked up for every writer, only on the host running the monitoring component
 WRITERS = "monitoring_writer_passwords"
@@ -244,7 +246,8 @@ def test_secrets_only_looks_up_what_the_host_needs():
     assert "group='OpenCloud', title=opencloud_admin_title" in str(facts["opencloud_admin_password"])
     for name, title in (("paperless_secret_key", "paperless_secret_key_title"),
                         ("paperless_db_password", "paperless_db_title"),
-                        ("paperless_admin_password", "paperless_admin_title")):
+                        ("paperless_admin_password", "paperless_admin_title"),
+                        ("paperless_gpt_api_token", "paperless_gpt_title")):
         assert f"group='Paperless', title={title}" in str(facts[name]), name
     for name, title in (("mosquitto_shelly_password", "mosquitto shelly"),
                         ("mosquitto_deepthought_password", "mosquitto deepthought"),
@@ -310,7 +313,7 @@ def test_testbench_has_its_own_database_with_the_default_titles():
         "resticprofile_ssh_key_title", "resticprofile_passphrase_title",
         "resticprofile_offsite_title", "resticprofile_offsite_passphrase_title",
         "opencloud_admin_title",
-        "paperless_secret_key_title", "paperless_db_title", "paperless_admin_title",
+        "paperless_secret_key_title", "paperless_db_title", "paperless_admin_title", "paperless_gpt_title",
         "monitoring_grafana_admin_title", "monitoring_writer_title",
         "claude_agent_github_title", "claude_agent_homeassistant_title",
         "ollama_api_token_title",
