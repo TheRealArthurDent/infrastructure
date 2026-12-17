@@ -3,10 +3,9 @@
 # amd64, not Raspberry Pi OS. Claude runs on it and rolls out to it itself. Its LLM stack lives in a repository of its
 # own; from this one it gets the host setup and Claude.
 
-# nginx serves Ollama (homelab-security#15) and reads the Diffie-Hellman parameters; 2048 bits like testbench, since
-# 4096 can take an hour to generate
+# nginx serves Ollama (homelab-security#15) and reads the Diffie-Hellman parameters
 base_dhparam_enabled: true
-dhparameter_bits: 2048
+dhparameter_bits: 4096
 
 # Its own KeePass database, with the entry names of the others; for now only Claude's GitHub token
 keepass_database: deepthought

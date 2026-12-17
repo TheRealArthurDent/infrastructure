@@ -54,7 +54,7 @@ EXPECTED = {
         "ansible_ssh_private_key_file": "~/.ssh/id_ed25519",
         "ansible_become": True,
         "base_dhparam_enabled": True,
-        "dhparameter_bits": 2048,
+        "dhparameter_bits": 4096,
         "keepass_database": "deepthought",
         "secrets_smart_home_env": False,
         "base_dns_fallback_enabled": False,
