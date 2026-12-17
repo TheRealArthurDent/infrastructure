@@ -8,6 +8,9 @@ allow {{ hostvars[client].ansible_host }};
 deny all;
 
 location ~ ^/(api/(chat|generate|embed|embeddings|tags|show|ps|version)|v1/(chat/completions|completions|embeddings|models(/[A-Za-z0-9._:-]+)?))$ {
+    if ($ollama_client = 0) {
+        return 403;
+    }
     if ($ollama_api_authorized = 0) {
         return 401;
     }

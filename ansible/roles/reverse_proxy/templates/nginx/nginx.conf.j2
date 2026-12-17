@@ -10,6 +10,14 @@ http {
     # 256 holds a token of up to 128 characters, the most the secrets role lets through.
     map_hash_bucket_size 256;
     include             /etc/nginx/ollama-api-token.conf;
+    # $ollama_client: 1 for the hosts in reverse_proxy_ollama_clients. The vhost checks it before the token (both in
+    # the rewrite phase, which runs before allow/deny), so other hosts get 403 whatever token they send.
+    geo $ollama_client {
+        default 0;
+{% for client in reverse_proxy_ollama_clients %}
+        {{ hostvars[client].ansible_host }} 1;
+{% endfor %}
+    }
 
 {% endif %}
     server {

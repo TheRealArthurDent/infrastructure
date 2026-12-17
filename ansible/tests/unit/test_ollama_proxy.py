@@ -84,9 +84,26 @@ def test_only_the_clients_may_connect(deepthought):
     assert re.search(r"^deny\s+all;", snippet, re.MULTILINE)
 
 
+def test_the_clients_are_known_before_the_token_is_checked(deepthought):
+    """The token check runs in nginx' rewrite phase, before allow/deny: a host outside the list must get 403 there
+    too, so the answer never depends on the token it sent."""
+    nginx_conf = deepthought["nginx/nginx.conf"]
+    geo = re.search(r"geo \$ollama_client \{([^}]*)\}", nginx_conf)
+    assert geo, "no geo block for the clients"
+    entries = re.findall(r"^\s*(\S+)\s+(\d);", geo.group(1), re.MULTILINE)
+    assert entries == [("default", "0"), (RASPI_IP, "1"), (DUNGEON_IP, "1")]
+    snippet = deepthought["nginx/snippets/ollama.conf"]
+    location = re.search(r"location ~ \S+ \{(.*?)\n\}", snippet, re.DOTALL).group(1)
+    client_check = location.index("if ($ollama_client = 0)")
+    token_check = location.index("if ($ollama_api_authorized = 0)")
+    assert client_check < token_check
+    assert "return 403;" in location[client_check:token_check]
+
+
 def test_every_location_needs_the_token(deepthought):
     snippet = deepthought["nginx/snippets/ollama.conf"]
-    locations = re.findall(r"location ([^{]+)\{([^}]*(?:\{[^}]*\}[^}]*)*)\}", snippet)
+    # A location ends with a closing brace at the start of a line
+    locations = re.findall(r"^location ([^{]+)\{(.*?)^\}", snippet, re.MULTILINE | re.DOTALL)
     assert locations
     for path, body in locations:
         if "return 404" in body:
