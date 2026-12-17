@@ -156,7 +156,10 @@ pihole_instances:
   # denies everything and allows only what they need (raspberry#293). The containers use it as their DNS server.
   - name: "outbound"
     hosts: ["raspi", "testbench"]
-    a_records: []
+    # It forwards to unbound and knows no LAN names: Home Assistant reaches local-ai's Ollama through this record
+    a_records:
+      - domain: "ollama.deepthought"
+        address: "192.168.1.8"
     cname_records: []
     # '.*' already blocks everything; a block list would only cost a gravity download.
     block_lists: []
@@ -241,6 +244,10 @@ pihole_instances:
         type: "allow"
         kind: "exact"
         comment: "Home Assistant Community Store"
+      - domain: "ollama.deepthought"
+        type: "allow"
+        kind: "exact"
+        comment: "Home Assistant's conversation agent (local-ai's Ollama)"
       # private-cloud's Paperless fetches mail over IMAP (TLS, port 993). Placeholder until the mail account is
       # chosen: replace it with the account's IMAP server. .invalid never resolves (RFC 6761).
       - domain: "imap.mail.invalid"
