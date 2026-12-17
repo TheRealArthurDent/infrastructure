@@ -84,9 +84,26 @@ def test_only_the_clients_may_connect(deepthought):
     assert re.search(r"^deny\s+all;", snippet, re.MULTILINE)
 
 
+def test_the_clients_are_known_before_the_token_is_checked(deepthought):
+    """The token check runs in nginx' rewrite phase, before allow/deny: a host outside the list must get 403 there
+    too, so the answer never depends on the token it sent."""
+    nginx_conf = deepthought["nginx/nginx.conf"]
+    geo = re.search(r"geo \$ollama_client \{([^}]*)\}", nginx_conf)
+    assert geo, "no geo block for the clients"
+    entries = re.findall(r"^\s*(\S+)\s+(\d);", geo.group(1), re.MULTILINE)
+    assert entries == [("default", "0"), (RASPI_IP, "1"), (DUNGEON_IP, "1")]
+    snippet = deepthought["nginx/snippets/ollama.conf"]
+    location = re.search(r"location ~ \S+ \{(.*?)\n\}", snippet, re.DOTALL).group(1)
+    client_check = location.index("if ($ollama_client = 0)")
+    token_check = location.index("if ($ollama_api_authorized = 0)")
+    assert client_check < token_check
+    assert "return 403;" in location[client_check:token_check]
+
+
 def test_every_location_needs_the_token(deepthought):
     snippet = deepthought["nginx/snippets/ollama.conf"]
-    locations = re.findall(r"location ([^{]+)\{([^}]*(?:\{[^}]*\}[^}]*)*)\}", snippet)
+    # A location ends with a closing brace at the start of a line
+    locations = re.findall(r"^location ([^{]+)\{(.*?)^\}", snippet, re.MULTILINE | re.DOTALL)
     assert locations
     for path, body in locations:
         if "return 404" in body:
@@ -154,6 +171,8 @@ def test_the_token_is_checked_before_it_lands_in_the_nginx_config():
     ('abc"; } deny all; #' + "x" * 32, False),
     ("with space " + "x" * 32, False),
     ("x" * 32 + "\n", False),
+    ("x" * 128, True),
+    ("x" * 129, False),
 ])
 def test_only_plain_long_tokens_pass_the_check(token, ok):
     task = secrets_task("Ensure the Ollama API token can be written into the nginx config")
@@ -205,8 +224,17 @@ def test_no_secret_value_is_part_of_the_snippet():
     assert "ollama_api_token" not in snippet
 
 
-def test_hosts_without_the_vhost_render_the_snippet_without_the_clients(tmp_path):
-    """Every snippet is rendered on every host; one without raspi and dungeon in its inventory (Molecule) must not
-    need their addresses."""
+def test_hosts_without_the_vhost_render_no_snippet(tmp_path):
+    """A host without raspi and dungeon in its inventory (Molecule's dungeon-trixie) must not need their addresses."""
     tree = rendered_tree(tmp_path, "dungeon", extra_vars={"reverse_proxy_ollama_clients": ["no-such-host"]})
-    assert "allow" not in tree["nginx/snippets/ollama.conf"]
+    assert "nginx/snippets/ollama.conf" not in tree
+
+
+def test_the_map_bucket_holds_the_longest_token():
+    # nginx refused to start on deepthought with the default bucket of 64 bytes: "could not build map_hash".
+    conf = (ROLES_DIR / "reverse_proxy" / "templates" / "nginx" / "nginx.conf.j2").read_text()
+    size = int(re.search(r"^\s*map_hash_bucket_size\s+(\d+);", conf, re.MULTILINE).group(1))
+    assert conf.index("map_hash_bucket_size") < conf.index("include             /etc/nginx/ollama-api-token.conf;")
+    # A bucket holds the element (value pointer, 2-byte length, key, aligned to 8) and a closing pointer
+    longest = len("Bearer " + "x" * 128)
+    assert size >= -(-(8 + 2 + longest) // 8) * 8 + 8

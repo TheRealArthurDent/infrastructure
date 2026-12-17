@@ -642,7 +642,7 @@
         path: "/etc/docker/infrastructure/{{ item }}"
       loop:
         - nginx/nginx.conf
-        - nginx/snippets/pihole.conf
+        - nginx/snippets/ssl-params.conf
         - nginx/snippets/ssl-certificates.conf
         - resticprofile/config/profiles.yaml
         - resticprofile/config/excludes
@@ -2259,6 +2259,37 @@
         quiet: true
       when: has_power_meter
       no_log: true
+
+# The reverse_proxy role renders only the snippets nginx.conf includes, and removes the others
+- name: Verify the nginx snippets
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Find the nginx snippets
+      ansible.builtin.find:
+        paths: /etc/docker/infrastructure/nginx/snippets
+        patterns: "*.conf"
+      register: nginx_snippet_files
+
+    - name: Read the nginx config for its includes
+      ansible.builtin.slurp:
+        src: /etc/docker/infrastructure/nginx/nginx.conf
+      register: nginx_conf_for_snippets
+
+    # Only the snippets nginx.conf includes, the stale one from prepare.yaml removed
+    - name: Check the host holds exactly the snippets its nginx includes
+      vars:
+        present: "{{ nginx_snippet_files.files | map(attribute='path') | map('basename') | sort }}"
+        included: >-
+          {{ nginx_conf_for_snippets.content | b64decode
+             | regex_findall('include\s+snippets/(\S+);') | unique | sort }}
+      ansible.builtin.assert:
+        that:
+          - present == included
+          - "'stale-vhost.conf' not in present"
+        fail_msg: "Snippets {{ present }}, nginx.conf includes {{ included }}"
+
 
 # nginx in front of local-ai's Ollama (deepthought, homelab-security#15); raspi-trixie stands in for it
 - name: Verify the Ollama vhost and its token
