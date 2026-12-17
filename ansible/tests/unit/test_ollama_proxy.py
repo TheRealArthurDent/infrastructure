@@ -148,18 +148,20 @@ def test_answers_are_streamed_and_may_take_long(deepthought):
     assert re.search(r"client_max_body_size \d+M;", snippet)
 
 
-def test_the_token_comes_from_keepass_only_on_hosts_with_ollama():
+def test_the_token_comes_from_keepass_only_on_hosts_with_ollama_or_its_paperless_client():
     play = next(p for p in yaml.safe_load((ANSIBLE_DIR / "secrets.yaml").read_text())
                 if p["name"] == "Write the secrets from KeePass")
     facts = next(t for t in play["pre_tasks"] if t["name"] == "Read secrets from KeePass")["ansible.builtin.set_fact"]
     lookup = " ".join(str(facts["ollama_api_token"]).split())
     assert "group='Ollama', title=ollama_api_token_title" in lookup
-    assert lookup.endswith("if secrets_ollama | bool else '' }}")
+    # deepthought serves Ollama; dungeon's Paperless sends the same token (a copy of the entry in its database)
+    assert lookup.endswith("if secrets_ollama | bool or secrets_paperless_ai | bool else '' }}")
 
 
 def test_the_token_is_checked_before_it_lands_in_the_nginx_config():
     task = secrets_task("Ensure the Ollama API token can be written into the nginx config")
-    assert task["when"] == "secrets_ollama | bool"
+    # Also where Paperless sends it: the same value has to pass nginx' check on deepthought
+    assert task["when"] == "secrets_ollama | bool or secrets_paperless_ai | bool"
     assert task["no_log"] is True
     # The message names the entry, never the value
     assert "{{ ollama_api_token }}" not in task["ansible.builtin.assert"]["fail_msg"]

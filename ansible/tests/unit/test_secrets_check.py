@@ -44,6 +44,7 @@ VARS = {
     "secrets_smart_home_env": True,
     "secrets_opencloud": False,
     "secrets_paperless": False,
+    "secrets_paperless_ai": False,
     "secrets_claude_agent": False,
     "secrets_power_meter": False,
     "secrets_ollama": False,
@@ -187,6 +188,26 @@ def test_opencloud_needs_its_files_owned_by_its_container_user(tmp_path, missing
 
     write_files(root, OPENCLOUD_FILES)
     result = run_check(tmp_path, root, extra_vars={"secrets_opencloud": True})
+    assert result.returncode == 0, output(result)
+
+
+@needs_root
+def test_paperless_using_ollama_needs_the_token_owned_by_its_container_user(tmp_path):
+    # dungeon: Paperless sends the bearer token of local-ai's Ollama for its AI suggestions (homelab-security#15)
+    root = tmp_path / "root"
+    write_files(root)
+    token = "/etc/docker/paperless/secrets/ollama_api_token"
+
+    result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
+    assert result.returncode != 0
+    assert token in output(result)
+
+    write_files(root, [(token, 0, 0, 0o400)])
+    result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
+    assert result.returncode != 0
+
+    write_files(root, [(token, 1000, 0, 0o400)])
+    result = run_check(tmp_path, root, extra_vars={"secrets_paperless_ai": True})
     assert result.returncode == 0, output(result)
 
 

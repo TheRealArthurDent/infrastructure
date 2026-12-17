@@ -18,6 +18,8 @@ FILES = {
     "admin_password": ("paperless_admin_password", "secrets_paperless_uid"),
     "db_password": ("paperless_db_password", "secrets_paperless_uid"),
     "postgres_password": ("paperless_db_password", "secrets_paperless_postgres_uid"),
+    # PAPERLESS_AI_LLM_API_KEY_FILE: the bearer token of local-ai's Ollama, only on hosts with secrets_paperless_ai
+    "ollama_api_token": ("ollama_api_token", "secrets_paperless_uid"),
 }
 
 
@@ -64,6 +66,13 @@ def test_each_secret_file_belongs_to_the_container_user_reading_it():
         assert args["owner"] == "{{ " + owner + " }}", name
         assert (args["group"], args["mode"]) == ("root", "0400"), name
         assert task["no_log"] is True, name
+
+
+def test_only_hosts_using_ollama_get_its_token():
+    """Only dungeon's Paperless is a client of local-ai's Ollama (homelab-security#15); testbench's has no token."""
+    task = next(t for t in paperless_block()["block"] if module_args(t).get("dest", "").endswith("/ollama_api_token"))
+    assert task["when"] == "secrets_paperless_ai | bool"
+    assert defaults()["secrets_paperless_ai"] is False
 
 
 def test_the_owners_are_the_container_users_of_private_cloud():

@@ -739,7 +739,8 @@ PAPERLESS_IMAP = "imap.mail.invalid"
 
 
 def test_dungeons_outbound_allows_what_healthmonitor_and_paperless_need():
-    """healthmonitor on dungeon talks only to discord.com, Paperless' webserver only to its IMAP server."""
+    """healthmonitor on dungeon talks only to discord.com, Paperless' webserver only to its IMAP server and to
+    local-ai's Ollama (its AI suggestions)."""
     outbound = next(i for i in configured_instances() if i["name"] == "outbound" and i["hosts"] == ["dungeon"])
 
     assert {(d["type"], d["kind"], d["domain"]) for d in outbound["domains"]} == {
@@ -748,6 +749,7 @@ def test_dungeons_outbound_allows_what_healthmonitor_and_paperless_need():
         ("allow", "exact", "1.0.0.127.in-addr.arpa"),
         ("allow", "exact", "discord.com"),
         ("allow", "exact", PAPERLESS_IMAP),
+        ("allow", "exact", "ollama.deepthought"),
     }
     assert outbound["block_lists"] == []
 
@@ -836,10 +838,11 @@ def test_outbound_allows_what_home_assistant_needs():
     assert ("allow", "exact", "alerts.home-assistant.io") in allowed
 
 
-def test_outbound_resolves_the_ollama_vhost_for_home_assistant():
-    """Home Assistant asks the outbound instance, which forwards to unbound and knows no LAN names, so it needs the
-    record itself, and an allow entry past its '.*' deny (homelab-security#15)."""
-    outbound = next(i for i in configured_instances() if i["name"] == "outbound" and "raspi" in i["hosts"])
+@pytest.mark.parametrize("host", ["raspi", "dungeon"])
+def test_outbound_resolves_the_ollama_vhost_for_its_clients(host):
+    """Home Assistant (raspi) and Paperless (dungeon) ask the outbound instance, which forwards to unbound and knows no
+    LAN names, so it needs the record itself, and an allow entry past its '.*' deny (homelab-security#15)."""
+    outbound = next(i for i in configured_instances() if i["name"] == "outbound" and host in i["hosts"])
     allowed = {(d["type"], d["kind"], d["domain"]) for d in outbound["domains"]}
 
     assert ("allow", "exact", "ollama.deepthought") in allowed

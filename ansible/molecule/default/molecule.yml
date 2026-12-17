@@ -95,6 +95,8 @@ provisioner:
         secrets_smart_home_env: false
         secrets_opencloud: true
         secrets_paperless: true
+        # Like host_vars/dungeon.yaml: Paperless sends local-ai's Ollama token
+        secrets_paperless_ai: true
         backup_target_enabled: true
         # No SSD and no device to mount: the tmpfs from the platform stands in for the mounted SSD.
         backup_target_manage_mount: false
