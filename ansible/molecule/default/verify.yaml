@@ -2271,7 +2271,7 @@
         present: "{{ nginx_snippet_files.files | map(attribute='path') | map('basename') | sort }}"
         included: >-
           {{ nginx_conf_for_snippets.content | b64decode
-             | regex_findall('include\\s+snippets/(\\S+);') | unique | sort }}
+             | regex_findall('include\s+snippets/(\S+);') | unique | sort }}
       ansible.builtin.assert:
         that:
           - present == included
