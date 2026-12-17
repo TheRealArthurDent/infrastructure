@@ -8,6 +8,8 @@ base_dns_servers:
 docker_daemon_dns:
   - 192.168.1.2
 base_rsnapshot_enabled: false
+# Wired, no WLAN
+base_wifi_enabled: false
 # No smart-home stack on this host: no smart-home .env, no lookups of its secrets
 secrets_smart_home_env: false
 # private-cloud's OpenCloud and Paperless: their secret files, vhosts and SANs

@@ -31,7 +31,9 @@
         group: root
         mode: '0755'
 
-    # Raspberry Pi OS ships I2C commented out; verify checks the argon_fan role enables it once (raspberry#325)
+    # Raspberry Pi OS ships I2C commented out; verify checks the argon_fan role enables it once (raspberry#325). The
+    # WLAN block stands for one an earlier run left: verify checks the base role keeps it once where WLAN is off and
+    # removes it where it is on.
     - name: Plant a boot config like a fresh Raspberry Pi OS install
       ansible.builtin.copy:
         content: |
@@ -40,6 +42,13 @@
           #dtparam=i2s=on
           #dtparam=spi=on
           dtparam=audio=on
+
+          [cm5]
+          dtoverlay=dwc2,dr_mode=host
+          # BEGIN ANSIBLE MANAGED BLOCK base: WLAN
+          [all]
+          dtoverlay=disable-wifi
+          # END ANSIBLE MANAGED BLOCK base: WLAN
         dest: /boot/firmware/config.txt
         owner: root
         group: root

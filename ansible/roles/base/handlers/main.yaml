@@ -36,3 +36,10 @@
     msg: >-
       /etc/systemd/network/10-wake-on-lan.link changed. udev applies it when the interface appears, so Wake-on-LAN is
       on after the next reboot of {{ inventory_hostname }}.
+
+- name: Report that the WLAN setting takes effect after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      {{ base_boot_config }} changed. The WLAN radio of {{ inventory_hostname }} is
+      {{ 'on' if base_wifi_enabled | bool else 'off' }} after its next reboot; reboot it when it suits you. Until then,
+      `nmcli radio wifi {{ 'on' if base_wifi_enabled | bool else 'off' }}` switches it right away.
