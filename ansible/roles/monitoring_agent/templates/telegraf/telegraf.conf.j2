@@ -83,10 +83,12 @@
   perdevice_include = []
   total_include = ["cpu", "blkio", "network"]
   timeout = "10s"
+{# Only where resticprofile runs: for missing files Telegraf would log an error every interval. #}
+{% if 'resticprofile' in stack_components %}
 
 # The backup metrics of resticprofile: Prometheus text files (backup.prom, offsite_*.prom, ...). Read into one
 # measurement with the metric names as fields; the processor below takes their prefix off, so VictoriaMetrics stores
-# them under the names resticprofile wrote (resticprofile_<field>). A host without resticprofile has no such files.
+# them under the names resticprofile wrote (resticprofile_<field>).
 [[inputs.file]]
   files = ["{{ monitoring_agent_resticprofile_metrics }}/*.prom"]
   data_format = "prometheus"
@@ -100,3 +102,4 @@
   [[processors.strings.trim_prefix]]
     field_key = "*"
     prefix = "resticprofile_"
+{% endif %}
