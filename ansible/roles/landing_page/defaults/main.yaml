@@ -78,7 +78,7 @@ landing_page_disks: [/]
 # The order of the groups on the page; the bookmarks with the other hosts come last
 landing_page_groups: [Infrastructure, Monitoring, Smart home, Cloud]
 # The hosts the page links to: the other hosts with a landing page of their own, not the Shelly devices in the
-# inventory (#89) nor a host whose stack_components leave the page out (deepthought). A host that sets no
+# inventory (#89) nor a host whose stack_components leave the page out. A host that sets no
 # stack_components runs the default list, which has it.
 landing_page_other_hosts: >-
   {%- set result = [] -%}

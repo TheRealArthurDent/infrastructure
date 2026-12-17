@@ -40,7 +40,7 @@ services:
       INFO: '1'
       POST: '0'
     hostname: docker-socket-proxy
-    image: linuxserver/socket-proxy:3.4.7-r0-ls104@sha256:4e5e59efd3338205561c54262581992036e5a36ccca97d487b1d4ec41f9adc58
+    image: linuxserver/socket-proxy:3.4.7-r0-ls106@sha256:18289eeb306e8e3b70901ffec23eafbb318d73b4514d0bd737dbfc7c5b4fe506
     networks:
     - docker-api
     read_only: true
@@ -303,7 +303,7 @@ services:
       - SSL_CERT_FILE=/hostfs/etc/ssl/certs/rootCA.pem wget -q -O /dev/null https://metrics.dungeon/health
       timeout: 10s
     hostname: telegraf-agent
-    image: telegraf:1.40.3-alpine
+    image: telegraf:1.40.4-alpine
     networks:
     - siz
     - docker-api
@@ -358,7 +358,7 @@ services:
       - --spider
       - http://127.0.0.1:8428/health
     hostname: victoriametrics
-    image: victoriametrics/victoria-metrics:v1.157.0
+    image: victoriametrics/victoria-metrics:v1.158.0
     networks:
     - siz
     restart: unless-stopped
