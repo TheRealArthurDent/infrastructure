@@ -199,3 +199,9 @@ def test_the_agent_measures_the_wired_interface(request, host):
 def test_deepthought_reports_no_under_voltage(deepthought):
     """The flag exists on a Raspberry Pi only; Telegraf would log an error every second for the missing file."""
     assert "raspberrypi_under_voltage" not in deepthought["telegraf/telegraf.conf"]
+
+
+def test_only_a_host_with_resticprofile_reads_its_metrics(dungeon, deepthought):
+    """Without resticprofile there are no metric files, and Telegraf would log an error every interval."""
+    assert 'name_override = "resticprofile"' in dungeon["telegraf/telegraf.conf"]
+    assert "resticprofile" not in deepthought["telegraf/telegraf.conf"]
