@@ -32,6 +32,9 @@
 - name: Ensure Wake-on-LAN is set as configured
   ansible.builtin.import_tasks: wake_on_lan.yaml
 
+- name: Ensure the WLAN is switched on or off as configured
+  ansible.builtin.import_tasks: wifi.yaml
+
 # 4096-bit Diffie-Hellman parameters take about an hour on a Pi, minutes on the control node. So the host only checks
 # whether its file is missing or has the wrong size, and the control node generates new ones and copies them over.
 # Generating them on the Pi failed twice: a silent ssh connection was dropped and Ansible waited forever, and the

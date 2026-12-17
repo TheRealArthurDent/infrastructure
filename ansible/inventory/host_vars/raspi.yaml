@@ -4,3 +4,6 @@
 dhparameter_bits: 4096
 # In the Argon ONE V2 case: the argon_fan role controls its fan (raspberry#325)
 argon_fan_enabled: true
+# LAN only: the WLAN stays off until the smart-home WLAN of its own exists (#11). With it on, raspi joined the
+# Fritz repeater and got a second address (192.168.1.145) that the Fritzbox handed out for the name raspi.
+base_wifi_enabled: false

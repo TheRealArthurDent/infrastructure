@@ -36,3 +36,11 @@
     msg: >-
       /etc/systemd/network/10-wake-on-lan.link changed. udev applies it when the interface appears, so Wake-on-LAN is
       on after the next reboot of {{ inventory_hostname }}.
+
+# The role doesn't reboot: a reboot of raspi stops the smart home. Until then, `nmcli con down <WLAN>` takes the
+# connection down by hand.
+- name: Report that the WLAN setting takes effect after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      The WLAN setting in {{ base_boot_config_file }} changed. Reboot {{ inventory_hostname }} when it suits you, so
+      the radio is {{ 'on' if base_wifi_enabled | bool else 'off' }}.

@@ -40,10 +40,24 @@
           #dtparam=i2s=on
           #dtparam=spi=on
           dtparam=audio=on
+
+          [cm5]
+          dtoverlay=dwc2,dr_mode=host
         dest: /boot/firmware/config.txt
         owner: root
         group: root
         mode: '0755'
+
+    # dungeon-trixie keeps its WLAN (base_wifi_enabled stays true there): a block left from a host that had it off,
+    # so verify can check the base role removes it again (#11)
+    - name: Plant a WLAN switch-off block like a host that had its WLAN off before
+      ansible.builtin.blockinfile:
+        path: /boot/firmware/config.txt
+        marker: "# {mark} WLAN off (base_wifi_enabled, managed by Ansible)"
+        block: |
+          [all]
+          dtoverlay=disable-wifi
+      when: inventory_hostname == 'dungeon-trixie'
 
     # Simulates a host set up before raspberry#229, so verify can check the role removes the CA key.
     - name: Plant a root CA private key like the old certificate_check role left behind

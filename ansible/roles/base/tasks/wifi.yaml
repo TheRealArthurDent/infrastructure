@@ -1,0 +1,19 @@
+---
+# The WLAN is switched off in the firmware's boot config, not in NetworkManager: the overlay keeps the radio off
+# whatever connection profiles the host has. It goes into a block of its own that starts with [all], because
+# config.txt may end in a conditional section ([cm5], [pi4], ...) that would otherwise apply it to one model only.
+- name: Stat the boot config
+  ansible.builtin.stat:
+    path: "{{ base_boot_config_file }}"
+  register: base_boot_config_stat
+
+- name: Ensure the WLAN is switched on or off at boot as configured
+  ansible.builtin.blockinfile:
+    path: "{{ base_boot_config_file }}"
+    marker: "# {mark} WLAN off (base_wifi_enabled, managed by Ansible)"
+    block: |
+      [all]
+      dtoverlay=disable-wifi
+    state: "{{ 'absent' if base_wifi_enabled | bool else 'present' }}"
+  when: base_boot_config_stat.stat.exists
+  notify: Report that the WLAN setting takes effect after a reboot

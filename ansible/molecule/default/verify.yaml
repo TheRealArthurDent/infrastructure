@@ -2302,6 +2302,33 @@
       when: has_ollama
       no_log: true
 
+# The WLAN switch of the base role (#11)
+- name: Verify the WLAN switch
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the boot config for the WLAN switch
+      ansible.builtin.slurp:
+        src: /boot/firmware/config.txt
+      register: wifi_boot_config
+
+    # raspi-trixie switches its WLAN off like raspi (#11): the overlay in an [all] section of its own, since the
+    # planted file ends in a [cm5] section that would otherwise swallow it. dungeon-trixie keeps its WLAN, and
+    # the block prepare.yaml planted there is gone.
+    - name: Check the WLAN is switched off at boot only where base_wifi_enabled is false
+      ansible.builtin.assert:
+        that: >-
+          (boot_text is search(wifi_block_re) and boot_lines | select('eq', 'dtoverlay=disable-wifi') | list | length == 1
+           and '[cm5]' in boot_lines and 'dtparam=audio=on' in boot_lines)
+          if not (base_wifi_enabled | default(true) | bool)
+          else ('dtoverlay=disable-wifi' not in boot_lines and 'WLAN off' not in boot_text)
+        fail_msg: "Unexpected WLAN setting in the boot config: {{ boot_lines }}"
+      vars:
+        boot_text: "{{ wifi_boot_config.content | b64decode }}"
+        boot_lines: "{{ boot_text.splitlines() }}"
+        wifi_block_re: "(?m)^# BEGIN WLAN off .*\\n\\[all\\]\\ndtoverlay=disable-wifi\\n# END WLAN off .*$"
+
 # Wake-on-LAN on the wired interface, where a host is woken over the network (deepthought); raspi-trixie stands in
 - name: Verify Wake-on-LAN
   hosts: all
