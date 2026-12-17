@@ -132,7 +132,10 @@ def rendered_tree(tmp_path, host, extra_vars=None):
                         "(item.path != 'resticprofile/ssh_config.j2' or resticprofile_repository_is_sftp | bool "
                         "or resticprofile_offsite_enabled | bool) and "
                         "(item.path != 'resticprofile/config/offsite-metrics.sh.j2' "
-                        "or resticprofile_offsite_enabled | bool)",
+                        "or resticprofile_offsite_enabled | bool) and "
+                        # The reverse_proxy role renders only the snippets the host's nginx.conf includes
+                        "(not item.path.startswith('nginx/snippets/') "
+                        "or (item.path | basename | regex_replace('\\.conf\\.j2$', '')) in reverse_proxy_snippets)",
             },
         ] + role_tasks(out),
     }]))

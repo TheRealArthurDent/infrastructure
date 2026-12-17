@@ -23,16 +23,35 @@
     mode: '0600'
   notify: Reload reverse proxy nginx
 
+# Only the snippets nginx.conf includes on this host (reverse_proxy_snippets)
 - name: Ensure nginx snippet is present
   ansible.builtin.template:
-    src: nginx/snippets/{{ item | basename }}
-    dest: "{{ stack_dir }}/nginx/snippets/{{ item | basename | regex_replace('\\.j2$', '') }}"
+    src: nginx/snippets/{{ item }}.conf.j2
+    dest: "{{ stack_dir }}/nginx/snippets/{{ item }}.conf"
     owner: root
     group: root
     mode: '0600'
-  loop: "{{ query('ansible.builtin.fileglob', role_path ~ '/templates/nginx/snippets/*.j2') | sort }}"
+  loop: "{{ reverse_proxy_snippets }}"
+  notify: Reload reverse proxy nginx
+
+# Earlier versions rendered every snippet on every host
+- name: Find the nginx snippets on the host
+  ansible.builtin.find:
+    paths: "{{ stack_dir }}/nginx/snippets"
+    patterns: "*.conf"
+  register: reverse_proxy_snippet_files
+
+- name: Ensure nginx snippets the host doesn't serve are absent
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ reverse_proxy_snippet_files.files
+       | rejectattr('path', 'in', reverse_proxy_snippets | map('regex_replace', '^(.*)$',
+                                                               stack_dir ~ '/nginx/snippets/\\1.conf'))
+       | list }}
   loop_control:
-    label: "{{ item | basename }}"
+    label: "{{ item.path | basename }}"
   notify: Reload reverse proxy nginx
 
 # nginx mounts the certificate as single files. If they're missing, Docker creates directories in

@@ -193,3 +193,21 @@
       ansible.builtin.file:
         path: /source
         state: absent
+
+    # A host set up before the reverse_proxy role rendered only its own snippets holds every snippet; converge must
+    # remove the ones nginx.conf doesn't include
+    - name: Ensure the nginx snippets directory of an older setup exists
+      ansible.builtin.file:
+        path: /etc/docker/infrastructure/nginx/snippets
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Leave a snippet of a vhost no host serves
+      ansible.builtin.copy:
+        content: "location / {\n    return 404;\n}\n"
+        dest: /etc/docker/infrastructure/nginx/snippets/stale-vhost.conf
+        owner: root
+        group: root
+        mode: '0600'

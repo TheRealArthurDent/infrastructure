@@ -205,8 +205,7 @@ def test_no_secret_value_is_part_of_the_snippet():
     assert "ollama_api_token" not in snippet
 
 
-def test_hosts_without_the_vhost_render_the_snippet_without_the_clients(tmp_path):
-    """Every snippet is rendered on every host; one without raspi and dungeon in its inventory (Molecule) must not
-    need their addresses."""
+def test_hosts_without_the_vhost_render_no_snippet(tmp_path):
+    """A host without raspi and dungeon in its inventory (Molecule's dungeon-trixie) must not need their addresses."""
     tree = rendered_tree(tmp_path, "dungeon", extra_vars={"reverse_proxy_ollama_clients": ["no-such-host"]})
-    assert "allow" not in tree["nginx/snippets/ollama.conf"]
+    assert "nginx/snippets/ollama.conf" not in tree

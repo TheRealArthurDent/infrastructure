@@ -13,6 +13,20 @@ reverse_proxy_vhosts:
   - pihole
   - outbound
 
+# The snippets (templates/nginx/snippets/<name>.conf.j2) nginx.conf includes on the host, by the same conditions as its
+# server blocks; the role renders only these and removes the others. tests/unit/test_nginx_snippets.py keeps both in
+# line.
+reverse_proxy_snippets: >-
+  {%- set needs = {'deconz': ['deconz', 'deconz-websocket'], 'outbound': ['pihole_outbound']} -%}
+  {%- set components = {'metrics': 'monitoring', 'pihole': 'pihole', 'outbound': 'outbound'} -%}
+  {%- set names = ['ssl-certificates', 'ssl-params']
+                  + (['landing-page'] if 'landing_page' in stack_components else []) -%}
+  {%- for vhost in reverse_proxy_vhosts
+        if vhost not in components or components[vhost] in stack_components -%}
+  {%-   set _ = names.extend(needs.get(vhost, [vhost])) -%}
+  {%- endfor -%}
+  {{ names }}
+
 # The hosts that may use local-ai's Ollama through the vhost ollama (homelab-security#15), by inventory name: Home
 # Assistant on raspi, Paperless on dungeon. Only hosts listing ollama in reverse_proxy_vhosts serve it.
 reverse_proxy_ollama_clients:
