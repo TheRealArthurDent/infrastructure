@@ -1,0 +1,13 @@
+# Managed by Ansible (landing_page role, #4). Homepage reads this file on every request.
+title: deepthought
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+language: de
+hideVersion: true
+disableUpdateCheck: true
+layout:
+  Hosts:
+    style: row
+    columns: 4

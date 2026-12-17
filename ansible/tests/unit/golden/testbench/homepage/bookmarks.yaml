@@ -7,3 +7,6 @@
   - dungeon:
     - icon: raspberry-pi.png
       href: https://dungeon
+  - deepthought:
+    - icon: raspberry-pi.png
+      href: https://deepthought

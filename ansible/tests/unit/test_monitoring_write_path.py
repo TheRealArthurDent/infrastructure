@@ -4,6 +4,7 @@ Every agent writes through nginx on the host running the monitoring component (h
 signed in with a credential of its own. On the central host the agent reaches nginx in the network siz under that
 name; on any other host through the LAN, with the central host's IP from a lookup on the Pi (extra_hosts).
 """
+import fnmatch
 import re
 from pathlib import Path
 
@@ -29,6 +30,11 @@ def raspi(tmp_path_factory):
 @pytest.fixture(scope="module")
 def testbench(tmp_path_factory):
     return rendered_tree(tmp_path_factory.mktemp("testbench-write-path"), "testbench")
+
+
+@pytest.fixture(scope="module")
+def deepthought(tmp_path_factory):
+    return rendered_tree(tmp_path_factory.mktemp("deepthought-write-path"), "deepthought")
 
 
 def compose(tree):
@@ -88,14 +94,14 @@ def test_the_local_agent_reaches_nginx_by_name_in_siz(dungeon):
     assert "extra_hosts" not in agent
 
 
-@pytest.mark.parametrize("host", ["raspi", "testbench"])
+@pytest.mark.parametrize("host", ["raspi", "testbench", "deepthought"])
 def test_every_host_runs_the_agent(request, host):
     """Part of the stack's default components."""
     assert "telegraf-agent" in compose(request.getfixturevalue(host))["services"]
     assert "monitoring_agent" in yaml.safe_load((ROLES_DIR / "stack/defaults/main.yaml").read_text())["stack_components"]
 
 
-@pytest.mark.parametrize("host", ["raspi", "testbench"])
+@pytest.mark.parametrize("host", ["raspi", "testbench", "deepthought"])
 def test_a_remote_agent_reaches_the_central_host_through_the_lan(request, host):
     agent = compose(request.getfixturevalue(host))["services"]["telegraf-agent"]
     # nginx is the stack's network with a route out (resticprofile reaches dungeon through it too); siz has none
@@ -103,7 +109,7 @@ def test_a_remote_agent_reaches_the_central_host_through_the_lan(request, host):
     assert agent["extra_hosts"] == {"metrics.dungeon": DUNGEON_IP}
 
 
-@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench"])
+@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench", "deepthought"])
 def test_every_agent_writes_through_nginx_as_its_host(request, host):
     conf = request.getfixturevalue(host)["telegraf/telegraf.conf"]
     assert 'urls = ["https://metrics.dungeon"]' in conf
@@ -116,7 +122,7 @@ def test_every_agent_writes_through_nginx_as_its_host(request, host):
     assert "insecure_skip_verify" not in conf
 
 
-@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench"])
+@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench", "deepthought"])
 def test_the_agent_reads_its_password_from_a_compose_secret(request, host):
     stack = compose(request.getfixturevalue(host))
     agent = stack["services"]["telegraf-agent"]
@@ -126,7 +132,7 @@ def test_the_agent_reads_its_password_from_a_compose_secret(request, host):
     assert not [value for value in agent["environment"].values() if "PASSWORD" in str(value).upper()]
 
 
-@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench"])
+@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench", "deepthought"])
 def test_the_agent_measures_the_certificate_lifetimes(request, host):
     conf = request.getfixturevalue(host)["telegraf/telegraf.conf"]
     assert "[[inputs.x509_cert]]" in conf
@@ -134,7 +140,7 @@ def test_the_agent_measures_the_certificate_lifetimes(request, host):
             '"/hostfs/etc/ssl/certs/rootCA.pem"]') in conf
 
 
-@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench"])
+@pytest.mark.parametrize("host", ["dungeon", "raspi", "testbench", "deepthought"])
 def test_the_agent_turns_unhealthy_when_the_central_host_is_unreachable(request, host):
     """healthmonitor reports an unhealthy container, so a host outside the central one notices its outage."""
     healthcheck = compose(request.getfixturevalue(host))["services"]["telegraf-agent"]["healthcheck"]
@@ -165,7 +171,7 @@ def test_dungeon_accepts_the_agents_of_every_host():
     agents = [host for host in hosts
               if "monitoring_agent" in (yaml.safe_load((ANSIBLE_DIR / f"inventory/host_vars/{host}.yaml").read_text())
                                         .get("stack_components", ["monitoring_agent"]))]
-    assert "deepthought" not in agents
+    assert "deepthought" in agents
     assert sorted(dungeon["monitoring_writers"]) == sorted(agents)
 
 
@@ -178,3 +184,18 @@ def test_the_central_host_is_named_in_the_inventory_only():
             if path.is_file():
                 code = [line for line in path.read_text().splitlines() if not line.lstrip().startswith("#")]
                 assert not [line for line in code if "dungeon" in line], path
+
+
+@pytest.mark.parametrize("host", ["dungeon", "deepthought"])
+def test_the_agent_measures_the_wired_interface(request, host):
+    """A Pi names it end0 or eth0, a PC from the Debian netinst image enp<bus>s<slot> (deepthought)."""
+    conf = request.getfixturevalue(host)["telegraf/telegraf.conf"]
+    patterns = yaml.safe_load(re.search(r"\[\[inputs\.net\]\]\n  interfaces = (\[.*\])", conf)[1])
+    for name in ("eth0", "end0", "wlan0", "enp5s0", "eno1", "enx001122334455"):
+        assert any(fnmatch.fnmatch(name, pattern) for pattern in patterns), name
+    assert not any(fnmatch.fnmatch(name, pattern) for pattern in patterns for name in ("lo", "docker0", "veth1a2b"))
+
+
+def test_deepthought_reports_no_under_voltage(deepthought):
+    """The flag exists on a Raspberry Pi only; Telegraf would log an error every second for the missing file."""
+    assert "raspberrypi_under_voltage" not in deepthought["telegraf/telegraf.conf"]

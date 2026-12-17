@@ -60,7 +60,7 @@ EXPECTED = {
         "base_dns_fallback_enabled": False,
         "docker_daemon_dns": ["192.168.1.2"],
         "base_rsnapshot_enabled": False,
-        "stack_components": ["docker_socket_proxy", "reverse_proxy"],
+        "stack_components": ["docker_socket_proxy", "reverse_proxy", "landing_page", "monitoring_agent"],
         # Its SSD's firmware corrupts memory through the Host Memory Buffer: the kernel gives it none
         "base_grub_cmdline_params": ["nvme.max_host_mem_size_mb=0"],
         # The RTX 3060 for the local LLMs: NVIDIA's driver and Container Toolkit

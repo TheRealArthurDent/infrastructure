@@ -165,7 +165,7 @@ Group/title, with the fields the roles read:
 | `dungeon` | `Discord/Monitoring Webhook` | fields `id` and `token` (Grafana's alerts; only the host running the `monitoring` component) |
 | `dungeon` | `Pihole/outbound` | password of dungeon's outbound Pi-hole |
 | `dungeon` | `Monitoring/Grafana admin` | password of the monitoring Grafana's user `admin` (only the host running the `monitoring` component) |
-| `raspberry`, `testbench`, `dungeon` | `Monitoring/Metrics writer <host>` | password of the host's monitoring agent for the write path (`Metrics writer raspi` in raspberry, and so on; only hosts running `monitoring_agent`) |
+| `raspberry`, `testbench`, `dungeon`, `deepthought` | `Monitoring/Metrics writer <host>` | password of the host's monitoring agent for the write path (`Metrics writer raspi` in raspberry, and so on; only hosts running `monitoring_agent`) |
 | `dungeon` | `Monitoring/Metrics writer <host>` for every host in `monitoring_writers` | the same passwords, copied from the other hosts' databases: the central host writes their hashes into nginx' password file |
 | `testbench`, `deepthought` | `GitHub/Claude agent` | password: the GitHub token of Claude on the host (`GH_TOKEN`; only hosts with `secrets_claude_agent`) |
 | `deepthought` | `Ollama/API token` | password: the bearer token of local-ai's Ollama behind nginx (`https://ollama.deepthought`), at least 32 letters, digits, `-` or `_`; Home Assistant and Paperless send it (only hosts with `secrets_ollama`) |

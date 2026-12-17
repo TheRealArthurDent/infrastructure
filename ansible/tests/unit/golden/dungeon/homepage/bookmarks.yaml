@@ -7,3 +7,6 @@
   - testbench:
     - icon: raspberry-pi.png
       href: https://testbench
+  - deepthought:
+    - icon: raspberry-pi.png
+      href: https://deepthought

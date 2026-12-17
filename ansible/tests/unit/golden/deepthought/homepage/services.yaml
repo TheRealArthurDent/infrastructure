@@ -1,0 +1,3 @@
+# Managed by Ansible (landing_page role, #4). Homepage reads this file on every request.
+# A tile for each web UI nginx serves on deepthought (landing_page_services)
+[]

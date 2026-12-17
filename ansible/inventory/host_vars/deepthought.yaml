@@ -40,12 +40,17 @@ idle_shutdown_hold_files:
 # Nothing on the host worth a local snapshot; models and containers can be fetched again
 base_rsnapshot_enabled: false
 
-# Of this repository's stack the read-only Docker API, for Claude on the host (not in the docker group), and nginx in
-# front of local-ai's Ollama (homelab-security#15): TLS with the host
-# certificate, the bearer token (secrets_ollama) and only the hosts in reverse_proxy_ollama_clients
+# Of this repository's stack the read-only Docker API, for Claude on the host (not in the docker group) and the
+# monitoring agent, and nginx in front of local-ai's Ollama (homelab-security#15): TLS with the host
+# certificate, the bearer token (secrets_ollama) and only the hosts in reverse_proxy_ollama_clients. Besides, the
+# landing page at https://deepthought/ and the monitoring agent (local-ai#5); both stay quiet enough for the idle
+# shutdown (Telegraf sends a few kB a minute, Homepage only works while a browser has it open). No healthmonitor:
+# it needs the outbound Pi-hole, which the host doesn't run.
 stack_components:
   - docker_socket_proxy
   - reverse_proxy
+  - landing_page
+  - monitoring_agent
 reverse_proxy_vhosts: [ollama]
 certificate_check_subdomains: [ollama]
 secrets_ollama: true

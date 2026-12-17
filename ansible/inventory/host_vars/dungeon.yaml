@@ -49,7 +49,7 @@ resticprofile_backup_stacks: ["{{ stack_project_name }}", opencloud, paperless]
 reverse_proxy_vhosts: [portainer, outbound, opencloud, paperless, grafana, metrics]
 certificate_check_subdomains: [portainer, outbound, opencloud, paperless, grafana, metrics]
 # The hosts whose monitoring agent may write here, each with its own credential (KeePass, ansible/README.md)
-monitoring_writers: [dungeon, raspi, testbench]
+monitoring_writers: [dungeon, raspi, testbench, deepthought]
 # Offsite copy (#60) of the repositories on the backup SSD; testbench's stays at home. Host, user, key pair and
 # passphrase of the target come from KeePass (ansible/README.md).
 resticprofile_offsite_sources: [raspi, dungeon]

@@ -30,6 +30,11 @@ def testbench(tmp_path_factory):
     return rendered_tree(tmp_path_factory.mktemp("landing-testbench"), "testbench")
 
 
+@pytest.fixture(scope="module")
+def deepthought(tmp_path_factory):
+    return rendered_tree(tmp_path_factory.mktemp("landing-deepthought"), "deepthought")
+
+
 def tiles(tree):
     """Group -> {tile name -> tile} of services.yaml."""
     groups = yaml.safe_load(tree["homepage/services.yaml"])
@@ -106,8 +111,8 @@ def test_the_landing_page_needs_the_reverse_proxy(tmp_path):
     assert run_components_check(tmp_path, ["reverse_proxy", "landing_page"]).returncode == 0
 
 
-def test_every_host_runs_the_landing_page(raspi, dungeon, testbench):
-    for tree in (raspi, dungeon, testbench):
+def test_every_host_runs_the_landing_page(raspi, dungeon, testbench, deepthought):
+    for tree in (raspi, dungeon, testbench, deepthought):
         assert "homepage" in yaml.safe_load(tree["docker-compose.yaml"])["services"]
 
 
@@ -190,8 +195,18 @@ def test_the_page_links_the_other_hosts(raspi):
     (group, entries), = bookmarks[0].items()
     assert group == "Hosts"
     links = {name: entry[0]["href"] for item in entries for name, entry in item.items()}
-    # Not deepthought: it runs no landing page
-    assert links == {"dungeon": "https://dungeon", "testbench": "https://testbench"}
+    assert links == {"dungeon": "https://dungeon", "testbench": "https://testbench",
+                     "deepthought": "https://deepthought"}
+
+
+def test_deepthought_shows_its_resources_and_the_other_hosts(deepthought):
+    """Its only vhost (ollama) has no tile: the page holds the host's resources and the bookmarks."""
+    assert tiles(deepthought) == {}
+    assert list(yaml.safe_load(deepthought["homepage/settings.yaml"])["layout"]) == ["Hosts"]
+    resources = next(w["resources"] for w in yaml.safe_load(deepthought["homepage/widgets.yaml"]) if "resources" in w)
+    assert resources["disk"] == ["/"]
+    block = server_block(deepthought["nginx/nginx.conf"], "deepthought")
+    assert "landing-page" in block
 
 
 def test_the_config_files_are_valid_yaml(raspi, dungeon):

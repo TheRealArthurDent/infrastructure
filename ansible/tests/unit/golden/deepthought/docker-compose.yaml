@@ -13,6 +13,9 @@ networks:
   siz:
     external: true
     name: siz
+secrets:
+  metrics_writer_password:
+    file: /etc/docker/infrastructure/secrets/metrics_writer_password
 services:
   docker-socket-proxy:
     cap_drop:
@@ -43,6 +46,30 @@ services:
     - /run
     volumes:
     - /var/run/docker.sock:/var/run/docker.sock:ro
+  homepage:
+    cap_drop:
+    - ALL
+    container_name: homepage
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: deepthought
+      LOG_TARGETS: stdout
+    hostname: homepage
+    image: gethomepage/homepage:v2.8.0
+    networks:
+    - siz
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+    - no-new-privileges:true
+    tmpfs:
+    - /tmp
+    user: 1000:1000
+    volumes:
+    - /etc/docker/infrastructure/homepage:/app/config:ro
   nginx:
     container_name: nginx
     healthcheck:
@@ -67,3 +94,48 @@ services:
     - /etc/docker/infrastructure/nginx:/etc/nginx:ro
     - /etc/docker/infrastructure/nginx/deepthought.pem:/etc/nginx/deepthought.pem:ro
     - /etc/docker/infrastructure/nginx/deepthought.key:/etc/nginx/deepthought.key:ro
+  telegraf-agent:
+    command:
+    - telegraf
+    - --watch-config
+    - poll
+    container_name: telegraf-agent
+    depends_on:
+    - docker-socket-proxy
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    environment:
+      HOST_ETC: /hostfs/etc
+      HOST_MOUNT_PREFIX: /hostfs
+      HOST_PROC: /hostfs/proc
+      HOST_SYS: /hostfs/sys
+    extra_hosts:
+      metrics.dungeon: 192.0.2.10
+    healthcheck:
+      interval: 1m
+      retries: 3
+      start_interval: 5s
+      start_period: 1m
+      test:
+      - CMD-SHELL
+      - SSL_CERT_FILE=/hostfs/etc/ssl/certs/rootCA.pem wget -q -O /dev/null https://metrics.dungeon/health
+      timeout: 10s
+    hostname: telegraf-agent
+    image: telegraf:1.40.4-alpine
+    networks:
+    - nginx
+    - docker-api
+    restart: unless-stopped
+    secrets:
+    - metrics_writer_password
+    user: telegraf
+    volumes:
+    - /etc/docker/infrastructure/telegraf:/etc/telegraf:ro
+    - bind:
+        propagation: rslave
+      read_only: true
+      source: /
+      target: /hostfs
+      type: bind
