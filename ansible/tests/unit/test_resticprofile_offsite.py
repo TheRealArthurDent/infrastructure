@@ -348,7 +348,7 @@ def test_ssh_config_leaves_known_hosts_to_ansible(tmp_path, host, overrides):
 
 @pytest.mark.parametrize("source", SOURCES)
 def test_copy_removes_stale_locks_of_the_offsite_repository_first(profiles, source):
-    # A copy that loses its ssh connection (the nightly reconnect of the line) leaves its lock on the offsite
+    # A copy that loses its ssh connection (e.g. a router update) leaves its lock on the offsite
     # repository; every later copy would fail on it at once. restic unlock removes only stale locks, and the copy's
     # own lock file keeps a second copy of the same source out.
     run_before = profiles[f"offsite-copy-{source}"]["copy"]["run-before"]
