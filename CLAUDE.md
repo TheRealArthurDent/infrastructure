@@ -44,8 +44,10 @@ Apps for dungeon (OpenCloud, ...) go into their own repo, like smart-home for ra
   vhost `ollama` in front of local-ai's Ollama, homelab-security#15), `landing_page` and `monitoring_agent`. The
   host role `backup_target` (dungeon only) mounts the backup SSD and creates the `restic` user. The host role
   `claude_agent` (testbench and deepthought) installs Claude Code with Remote Control as the user `claude` (pinned
-  version, Renovate). The host role `nvidia_gpu` (deepthought) installs NVIDIA's driver and Container Toolkit;
-  Molecule only checks its repository.
+  version, Renovate) and two user-scope MCP servers: ha-mcp (hosts with a Home Assistant) and local-ai's `local-llm`
+  (pinned commit, Renovate), through which sessions hand work to Ollama on deepthought (loopback there; elsewhere
+  the reverse proxy with `OLLAMA_API_TOKEN` from `secrets_claude_agent_ollama`, and Wake-on-LAN). The host role
+  `nvidia_gpu` (deepthought) installs NVIDIA's driver and Container Toolkit; Molecule only checks its repository.
 - `ansible/molecule/default/` – container-based role tests
 - `ansible/tests/unit/` – pytest tests (KeePass lookup, `--limit` guard, templates, Claude hook, rulesets,
   repo settings, repo hygiene)

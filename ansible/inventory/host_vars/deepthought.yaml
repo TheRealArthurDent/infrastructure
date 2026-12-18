@@ -30,6 +30,8 @@ secrets_power_meter: true
 
 # Shuts itself down when not needed and is woken over the network (Wake-on-LAN, on in the BIOS too)
 base_wake_on_lan: true
+# Its wired NIC, which Claude's local LLM MCP server on the other hosts wakes (claude_agent role)
+wake_on_lan_mac: "18:c0:4d:d8:a9:5b"
 idle_shutdown_enabled: true
 # Claude holds the host on for work that looks idle (waiting on a long download elsewhere, a planned test); its
 # sessions can only write their home

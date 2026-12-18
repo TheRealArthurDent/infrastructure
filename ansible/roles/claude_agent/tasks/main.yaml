@@ -12,8 +12,9 @@
 
 - name: Ensure the tools Claude works with are installed
   ansible.builtin.apt:
-    # acl: Ansible's become to claude, an unprivileged user; python3-packaging: Ansible's pip module
-    name: [git, gh, python3-venv, tmux, acl, python3-packaging]
+    # acl: Ansible's become to claude, an unprivileged user; python3-packaging: Ansible's pip module; poppler-utils:
+    # pdftoppm, with which the local LLM MCP server renders PDF pages
+    name: [git, gh, python3-venv, tmux, acl, python3-packaging, poppler-utils]
     state: present
     update_cache: true
     cache_valid_time: 86400
@@ -188,6 +189,47 @@
        | reject('equalto', claude_agent_ha_mcp_dir ~ '/' ~ claude_agent_ha_mcp_version) | list }}
   when: claude_agent_homeassistant | bool
 
+- name: Check the installed local LLM MCP server
+  ansible.builtin.stat:
+    path: "{{ claude_agent_local_llm_dir }}/{{ claude_agent_local_llm_version }}/bin/local-llm-mcp"
+  register: claude_agent_local_llm_installed
+  when: claude_agent_local_llm | bool
+
+# pip can't tell whether a git URL is installed already: install only when the version's venv lacks the server
+- name: Ensure the local LLM MCP server is installed
+  ansible.builtin.pip:
+    name: "git+{{ claude_agent_local_llm_repo }}@{{ claude_agent_local_llm_version }}#subdirectory=mcp-server"
+    virtualenv: "{{ claude_agent_local_llm_dir }}/{{ claude_agent_local_llm_version }}"
+    virtualenv_command: python3 -m venv
+  when:
+    - claude_agent_local_llm | bool
+    - not claude_agent_local_llm_installed.stat.exists
+
+- name: Find the installed local LLM MCP server versions
+  ansible.builtin.find:
+    paths: "{{ claude_agent_local_llm_dir }}"
+    file_type: directory
+  register: claude_agent_local_llm_versions
+  when: claude_agent_local_llm | bool
+
+- name: Remove the other local LLM MCP server versions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ claude_agent_local_llm_versions.files | default([]) | map(attribute='path')
+       | reject('equalto', claude_agent_local_llm_dir ~ '/' ~ claude_agent_local_llm_version) | list }}
+  when: claude_agent_local_llm | bool
+
+- name: Ensure the wrapper for the local LLM MCP server is present
+  ansible.builtin.template:
+    src: claude-local-llm.j2
+    dest: /usr/local/bin/claude-local-llm
+    owner: root
+    group: root
+    mode: '0755'
+  when: claude_agent_local_llm | bool
+
 - name: Ensure Claude Code's managed config directory exists
   ansible.builtin.file:
     path: /etc/claude-code
@@ -227,8 +269,24 @@
     apply:
       become: true
       become_user: "{{ claude_agent_user }}"
+  vars:
+    claude_agent_mcp_name: homeassistant
+    claude_agent_mcp_command: /usr/local/bin/claude-ha-mcp
   when:
     - claude_agent_homeassistant | bool
+    - not (ansible_check_mode and (claude_agent_packages is changed or claude_agent_account is changed))
+
+- name: Ensure claude knows the local LLM MCP server
+  ansible.builtin.include_tasks:
+    file: mcp.yaml
+    apply:
+      become: true
+      become_user: "{{ claude_agent_user }}"
+  vars:
+    claude_agent_mcp_name: local-llm
+    claude_agent_mcp_command: /usr/local/bin/claude-local-llm
+  when:
+    - claude_agent_local_llm | bool
     - not (ansible_check_mode and (claude_agent_packages is changed or claude_agent_account is changed))
 
 - name: Ensure the configuration directory exists
