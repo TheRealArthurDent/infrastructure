@@ -1788,6 +1788,8 @@
     claude_version: "{{ (lookup('ansible.builtin.file', claude_defaults_file) | from_yaml).claude_agent_version }}"
     ha_mcp_version: >-
       {{ (lookup('ansible.builtin.file', claude_defaults_file) | from_yaml).claude_agent_ha_mcp_version }}
+    local_llm_version: >-
+      {{ (lookup('ansible.builtin.file', claude_defaults_file) | from_yaml).claude_agent_local_llm_version }}
   tasks:
     - name: Read the claude user
       ansible.builtin.getent:
@@ -1939,7 +1941,7 @@
         that:
           - claude_env_files.results[0].content | b64decode
             == 'GH_TOKEN=' ~ claude_agent_github_token ~ '\nHA_RASPI_TRIXIE_TOKEN='
-               ~ claude_agent_homeassistant_token ~ '\n'
+               ~ claude_agent_homeassistant_token ~ '\nOLLAMA_API_TOKEN=' ~ ollama_api_token ~ '\n'
           - "'DISABLE_AUTOUPDATER=1' in (claude_env_files.results[1].content | b64decode).splitlines()"
         fail_msg: The environment files don't hold what the unit needs
         quiet: true
@@ -2065,6 +2067,7 @@
         that:
           - (managed.deniedMcpServers | map(attribute='serverName') | sort) == ['ha-raspi', 'ha-testbench']
           - state.mcpServers.homeassistant.command == '/usr/local/bin/claude-ha-mcp'
+          - state.mcpServers['local-llm'].command == '/usr/local/bin/claude-local-llm'
         fail_msg: "{{ managed | to_json }} {{ state.mcpServers | default({}) | to_json }}"
       vars:
         managed: "{{ claude_mcp_files.results[0].content | b64decode | from_json }}"
@@ -2105,6 +2108,75 @@
         fail_msg: "{{ lines | to_json }}"
       vars:
         lines: "{{ (claude_ha_wrapper.content | b64decode).splitlines() }}"
+      when: has_claude
+
+    - name: Stat the local LLM MCP server's wrapper
+      ansible.builtin.stat:
+        path: /usr/local/bin/claude-local-llm
+      register: claude_local_llm_wrapper_stat
+      when: has_claude
+
+    - name: Check only root can change the local LLM MCP server's wrapper
+      ansible.builtin.assert:
+        that:
+          - claude_local_llm_wrapper_stat.stat.pw_name == 'root'
+          - claude_local_llm_wrapper_stat.stat.mode == '0755'
+        fail_msg: "{{ claude_local_llm_wrapper_stat.stat | to_json }}"
+      when: has_claude
+
+    - name: Read the local LLM MCP server's wrapper
+      ansible.builtin.slurp:
+        src: /usr/local/bin/claude-local-llm
+      register: claude_local_llm_wrapper
+      when: has_claude
+
+    - name: Check the wrapper starts the pinned server for the reverse proxy, with the token and Wake-on-LAN
+      ansible.builtin.assert:
+        that:
+          - "'export LOCAL_LLM_URL=https://ollama.deepthought' in lines"
+          - >-
+            'export LOCAL_LLM_TOKEN="${OLLAMA_API_TOKEN:?OLLAMA_API_TOKEN is not set}"' in lines
+          - "'export LOCAL_LLM_ALLOWED_DIRS=/home/claude/src' in lines"
+          - "'export LOCAL_LLM_WOL_MAC=02:00:00:00:00:01' in lines"
+          - >-
+            ('exec /opt/local-llm-mcp/' ~ local_llm_version ~ '/bin/local-llm-mcp "$@"') in lines
+        fail_msg: "{{ lines | to_json }}"
+      vars:
+        lines: "{{ (claude_local_llm_wrapper.content | b64decode).splitlines() }}"
+      when: has_claude
+
+    # The server answers MCP's initialize over stdio; Ollama isn't needed for that
+    - name: Start the local LLM MCP server and list its tools
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          params='"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"verify","version":"1"}'
+          printf '%s\n' \
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{$params}}" \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+          | OLLAMA_API_TOKEN=x timeout 60 /usr/local/bin/claude-local-llm
+        executable: /bin/bash
+      register: claude_local_llm_tools
+      changed_when: false
+      failed_when: false
+      when: has_claude
+
+    - name: Check the local LLM MCP server offers its tools
+      ansible.builtin.assert:
+        that: item in claude_local_llm_tools.stdout
+        fail_msg: "{{ claude_local_llm_tools.stdout }} {{ claude_local_llm_tools.stderr }}"
+      loop: ['"generate"', '"extract"', '"vision"', '"batch"', '"status"']
+      when: has_claude
+
+    - name: Gather the packages
+      ansible.builtin.package_facts:
+      when: has_claude
+
+    - name: Check pdftoppm is there for PDF pages
+      ansible.builtin.assert:
+        that: "'poppler-utils' in ansible_facts.packages"
+        fail_msg: poppler-utils is not installed
       when: has_claude
 
     - name: Read the service's settings

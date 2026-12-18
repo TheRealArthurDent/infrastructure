@@ -81,6 +81,10 @@ provisioner:
         # Like host_vars/testbench.yaml: Claude with Remote Control, its tokens from the secrets role
         claude_agent_enabled: true
         secrets_claude_agent: true
+        # ... and its local LLM MCP server goes through the reverse proxy with the token and wakes the LLM host,
+        # whose MAC is set here since the molecule inventory has no deepthought
+        secrets_claude_agent_ollama: true
+        claude_agent_local_llm_wol_mac: "02:00:00:00:00:01"
         docker_socket_proxy_host_port: 2375
         docker_socket_proxy_allow_logs: true
         # Two of the four repositories: smart-home with its collection, homelab-engineering with the Claude config

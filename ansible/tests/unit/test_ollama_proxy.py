@@ -18,6 +18,7 @@ HOST_VARS = ANSIBLE_DIR / "inventory" / "host_vars"
 TOKEN_FILE = "/etc/docker/infrastructure/nginx/ollama-api-token.conf"
 RASPI_IP = "192.168.1.2"
 DUNGEON_IP = "192.168.1.5"
+TESTBENCH_IP = "192.168.1.7"
 # A made-up token of the allowed characters
 TOKEN = "test-token_" + "a" * 24
 
@@ -80,7 +81,7 @@ def test_hosts_without_the_vhost_need_no_token_file(dungeon):
 def test_only_the_clients_may_connect(deepthought):
     snippet = deepthought["nginx/snippets/ollama.conf"]
     allowed = re.findall(r"^allow\s+(\S+);", snippet, re.MULTILINE)
-    assert allowed == [RASPI_IP, DUNGEON_IP]
+    assert allowed == [RASPI_IP, DUNGEON_IP, TESTBENCH_IP]
     assert re.search(r"^deny\s+all;", snippet, re.MULTILINE)
 
 
@@ -91,7 +92,7 @@ def test_the_clients_are_known_before_the_token_is_checked(deepthought):
     geo = re.search(r"geo \$ollama_client \{([^}]*)\}", nginx_conf)
     assert geo, "no geo block for the clients"
     entries = re.findall(r"^\s*(\S+)\s+(\d);", geo.group(1), re.MULTILINE)
-    assert entries == [("default", "0"), (RASPI_IP, "1"), (DUNGEON_IP, "1")]
+    assert entries == [("default", "0"), (RASPI_IP, "1"), (DUNGEON_IP, "1"), (TESTBENCH_IP, "1")]
     snippet = deepthought["nginx/snippets/ollama.conf"]
     location = re.search(r"location ~ \S+ \{(.*?)\n\}", snippet, re.DOTALL).group(1)
     client_check = location.index("if ($ollama_client = 0)")
@@ -155,13 +156,15 @@ def test_the_token_comes_from_keepass_only_on_hosts_with_ollama_or_its_paperless
     lookup = " ".join(str(facts["ollama_api_token"]).split())
     assert "group='Ollama', title=ollama_api_token_title" in lookup
     # deepthought serves Ollama; dungeon's Paperless sends the same token (a copy of the entry in its database)
-    assert lookup.endswith("if secrets_ollama | bool or secrets_paperless_ai | bool else '' }}")
+    assert lookup.endswith(
+        "if secrets_ollama | bool or secrets_paperless_ai | bool or secrets_claude_agent_ollama | bool else '' }}")
 
 
 def test_the_token_is_checked_before_it_lands_in_the_nginx_config():
     task = secrets_task("Ensure the Ollama API token can be written into the nginx config")
     # Also where Paperless sends it: the same value has to pass nginx' check on deepthought
-    assert task["when"] == "secrets_ollama | bool or secrets_paperless_ai | bool"
+    assert task["when"] == ("secrets_ollama | bool or secrets_paperless_ai | bool"
+                            " or secrets_claude_agent_ollama | bool")
     assert task["no_log"] is True
     # The message names the entry, never the value
     assert "{{ ollama_api_token }}" not in task["ansible.builtin.assert"]["fail_msg"]
@@ -209,9 +212,10 @@ def test_secrets_ollama_is_off_by_default():
     assert defaults["ollama_api_token_title"] == "API token"
 
 
-def test_the_clients_are_raspi_and_dungeon_by_default():
+def test_the_clients_are_raspi_dungeon_and_testbench_by_default():
     defaults = yaml.safe_load((ROLES_DIR / "reverse_proxy" / "defaults" / "main.yaml").read_text())
-    assert defaults["reverse_proxy_ollama_clients"] == ["raspi", "dungeon"]
+    # Home Assistant, Paperless, and Claude's local LLM MCP server on testbench
+    assert defaults["reverse_proxy_ollama_clients"] == ["raspi", "dungeon", "testbench"]
 
 
 def test_pihole_resolves_the_vhost():

@@ -51,6 +51,27 @@ claude_agent_ha_token_variable: "HA_{{ inventory_hostname | upper | regex_replac
 # The servers of smart-home's .mcp.json run Docker, which claude can't: Claude Code's managed settings deny them by
 # name. (A managed-mcp.json instead would take every other MCP server from the sessions, their own tools included.)
 claude_agent_denied_mcp_servers: [ha-testbench, ha-raspi]
+# local-ai's MCP server local-llm, through which Claude's sessions hand work to Ollama on the LLM host (text, JSON
+# extraction, vision/OCR, batches). Installed from local-ai's mcp-server/ at a pinned commit into a venv owned by root,
+# started through the wrapper /usr/local/bin/claude-local-llm as claude's user-scope server local-llm. On the LLM host
+# itself it talks to Ollama's loopback port; elsewhere to the reverse proxy with the token OLLAMA_API_TOKEN from
+# /etc/claude-agent/env (secrets_claude_agent_ollama), and it wakes the LLM host by Wake-on-LAN.
+claude_agent_local_llm: true
+claude_agent_local_llm_repo: https://github.com/TheRealArthurDent/local-ai
+# renovate: datasource=git-refs depName=https://github.com/TheRealArthurDent/local-ai branch=main
+claude_agent_local_llm_version: 0b317c06196c9a828ff1db73892643716ea214a9
+claude_agent_local_llm_dir: /opt/local-llm-mcp
+claude_agent_local_llm_host: deepthought
+claude_agent_local_llm_url: >-
+  {{ 'http://127.0.0.1:11434' if inventory_hostname == claude_agent_local_llm_host
+     else 'https://ollama.' ~ claude_agent_local_llm_host }}
+claude_agent_local_llm_wol_mac: >-
+  {{ '' if inventory_hostname == claude_agent_local_llm_host
+     else (hostvars[claude_agent_local_llm_host] | default({})).wake_on_lan_mac | default('') }}
+claude_agent_local_llm_wol_broadcast: 192.168.1.255
+# The only directories the server's vision tool reads files from
+claude_agent_local_llm_allowed_dirs: ["{{ claude_agent_home }}/src"]
+
 # MCP servers start slower on a Pi than on the dev machine (ms)
 claude_agent_mcp_timeout: 60000
 

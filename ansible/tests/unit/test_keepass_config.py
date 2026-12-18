@@ -210,8 +210,8 @@ LOOKUP_CONDITIONS = {
     # deepthought: its read-only Mosquitto user, for the power readings of its Shelly plug
     "power_meter_mosquitto_password": "secrets_power_meter | bool",
     # deepthought: the bearer token of local-ai's Ollama behind nginx (homelab-security#15); dungeon: the same token,
-    # which Paperless sends for its AI suggestions
-    "ollama_api_token": "secrets_ollama | bool or secrets_paperless_ai | bool",
+    # which Paperless sends for its AI suggestions; testbench: the same token, for Claude's local LLM MCP server
+    "ollama_api_token": "secrets_ollama | bool or secrets_paperless_ai | bool or secrets_claude_agent_ollama | bool",
     # dungeon: the API token of paperless-gpt's Paperless user
     "paperless_gpt_api_token": "secrets_paperless_ai | bool",
 }

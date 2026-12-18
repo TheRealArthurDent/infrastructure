@@ -1096,4 +1096,3 @@ def test_drill_by_hand_on_a_host_without_the_monthly_drill_records_nothing(env):
     assert "infrastructure/portainer" in out
     assert "not recorded" in err
     assert not env.drill_metrics.exists()
-

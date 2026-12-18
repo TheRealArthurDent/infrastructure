@@ -172,10 +172,11 @@ Group/title, with the fields the roles read:
 | `dungeon` | `Paperless/paperless-gpt` | password: the API token of a Paperless user of its own for paperless-gpt (OCR with local-ai's vision model; only hosts with `secrets_paperless_ai`) |
 | `dungeon` | `Ollama/API token` | the same token, copied from deepthought's database: Paperless sends it for its AI suggestions (only hosts with `secrets_paperless_ai`) |
 | `testbench` | `smart-home/Home Assistant Claude MCP` | field `testbench-token`: a long-lived access token of testbench's Home Assistant, for its MCP server (`HA_TESTBENCH_TOKEN`; not on hosts with `claude_agent_homeassistant: false`) |
+| `testbench` | `Ollama/API token` | the same token, copied from deepthought's database: Claude's local LLM MCP server sends it (`OLLAMA_API_TOKEN`; only hosts with `secrets_claude_agent_ollama`) |
 
 Every host reads the same entry names from its own database, and only the entries of the parts it runs
 (`stack_components`, `secrets_smart_home_env`, `secrets_opencloud`, `secrets_paperless`, `secrets_paperless_ai`,
-`secrets_claude_agent`, `secrets_power_meter`, `secrets_ollama`). dungeon's database
+`secrets_claude_agent`, `secrets_claude_agent_ollama`, `secrets_power_meter`, `secrets_ollama`). dungeon's database
 holds nothing of the smart-home stack and no restic key pair (its repository is local). The titles of the Discord,
 restic, OpenCloud and Paperless entries are host variables (`discord_docker_webhook_title`,
 `discord_monitoring_webhook_title`, `resticprofile_ssh_key_title`, `resticprofile_passphrase_title`,

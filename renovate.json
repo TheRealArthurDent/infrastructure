@@ -13,6 +13,14 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+\\w+: (?<currentValue>\\S+)"
       ]
+    },
+    {
+      "description": "local-ai's MCP server, which the claude_agent role installs from a pinned commit of local-ai's main.",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)roles/claude_agent/defaults/main\\.yaml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>git-refs) depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)\\s+\\w+: (?<currentDigest>[0-9a-f]{40})"
+      ]
     }
   ],
   "packageRules": [

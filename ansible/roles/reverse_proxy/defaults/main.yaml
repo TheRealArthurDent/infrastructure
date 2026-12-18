@@ -28,10 +28,12 @@ reverse_proxy_snippets: >-
   {{ names }}
 
 # The hosts that may use local-ai's Ollama through the vhost ollama (homelab-security#15), by inventory name: Home
-# Assistant on raspi, Paperless on dungeon. Only hosts listing ollama in reverse_proxy_vhosts serve it.
+# Assistant on raspi, Paperless on dungeon, Claude's local LLM MCP server on testbench. Only hosts listing ollama in
+# reverse_proxy_vhosts serve it.
 reverse_proxy_ollama_clients:
   - raspi
   - dungeon
+  - testbench
 
 # The vhosts containers in siz reach nginx by (network aliases): private-cloud's OpenCloud, and the write path of the
 # monitoring (metrics, #39) on the host running its central part.

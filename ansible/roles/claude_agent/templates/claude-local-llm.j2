@@ -1,0 +1,17 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# local-ai's MCP server local-llm, as Claude Code starts it (stdio, user scope): Claude's sessions hand work to Ollama.
+{% if inventory_hostname == claude_agent_local_llm_host %}
+export LOCAL_LLM_URL={{ claude_agent_local_llm_url }}
+{% else %}
+# The token comes from the service's environment (/etc/claude-agent/env)
+export LOCAL_LLM_URL={{ claude_agent_local_llm_url }}
+export LOCAL_LLM_TOKEN="${OLLAMA_API_TOKEN:?OLLAMA_API_TOKEN is not set}"
+export LOCAL_LLM_CA_FILE=/etc/ssl/certs/ca-certificates.crt
+{% endif %}
+export LOCAL_LLM_ALLOWED_DIRS={{ claude_agent_local_llm_allowed_dirs | join(':') }}
+{% if claude_agent_local_llm_wol_mac | length > 0 %}
+export LOCAL_LLM_WOL_MAC={{ claude_agent_local_llm_wol_mac }}
+export LOCAL_LLM_WOL_BROADCAST={{ claude_agent_local_llm_wol_broadcast }}
+{% endif %}
+exec {{ claude_agent_local_llm_dir }}/{{ claude_agent_local_llm_version }}/bin/local-llm-mcp "$@"
