@@ -78,8 +78,11 @@ offsite-copy-raspi:
     schedule-permission: system
     schedule-priority: background
     schedule-lock-wait: 2h
-    # For the duration in offsite-metrics.sh
     run-before:
+      # A copy that lost its connection leaves its lock on the offsite repository, and every later copy would fail
+      # on it. restic unlock removes only stale locks; this profile's lock file keeps a second copy of the source out.
+      - resticprofile --name offsite-raspi unlock
+      # For the duration in offsite-metrics.sh
       - date +%s > /tmp/offsite-copy-raspi.start
     run-after:
       - resticprofile --name offsite-raspi forget
@@ -96,6 +99,8 @@ offsite-copy-raspi:
 offsite-raspi:
   password-file: /run/secrets/restic_offsite_passphrase
   repository: sftp:offsite:restic/raspi
+  # Remove a stale lock of the offsite repository (older than restic-stale-lock-age) and retry
+  force-inactive-lock: true
   forget:
     keep-within-daily: 7d12h
     keep-within-weekly: 1m12h
@@ -135,8 +140,11 @@ offsite-copy-dungeon:
     schedule-permission: system
     schedule-priority: background
     schedule-lock-wait: 2h
-    # For the duration in offsite-metrics.sh
     run-before:
+      # A copy that lost its connection leaves its lock on the offsite repository, and every later copy would fail
+      # on it. restic unlock removes only stale locks; this profile's lock file keeps a second copy of the source out.
+      - resticprofile --name offsite-dungeon unlock
+      # For the duration in offsite-metrics.sh
       - date +%s > /tmp/offsite-copy-dungeon.start
     run-after:
       - resticprofile --name offsite-dungeon forget
@@ -153,6 +161,8 @@ offsite-copy-dungeon:
 offsite-dungeon:
   password-file: /run/secrets/restic_offsite_passphrase
   repository: sftp:offsite:restic/dungeon
+  # Remove a stale lock of the offsite repository (older than restic-stale-lock-age) and retry
+  force-inactive-lock: true
   forget:
     keep-within-daily: 7d12h
     keep-within-weekly: 1m12h
