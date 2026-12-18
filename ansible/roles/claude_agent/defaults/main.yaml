@@ -59,7 +59,7 @@ claude_agent_denied_mcp_servers: [ha-testbench, ha-raspi]
 claude_agent_local_llm: true
 claude_agent_local_llm_repo: https://github.com/TheRealArthurDent/local-ai
 # renovate: datasource=git-refs depName=https://github.com/TheRealArthurDent/local-ai branch=main
-claude_agent_local_llm_version: 0b317c06196c9a828ff1db73892643716ea214a9
+claude_agent_local_llm_version: 562ad16578ef8e9c2722d3198a833ccddceb0fa1
 claude_agent_local_llm_dir: /opt/local-llm-mcp
 claude_agent_local_llm_host: deepthought
 claude_agent_local_llm_url: >-
